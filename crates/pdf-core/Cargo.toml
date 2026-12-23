@@ -1,0 +1,16 @@
+[package]
+name = "pdf-core"
+version.workspace = true
+edition.workspace = true
+description = "Offline PDF engine: rendering, in-place editing, organization, protection and conversion"
+
+[dependencies]
+hayro.workspace = true
+lopdf.workspace = true
+image.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+rayon.workspace = true
+flate2.workspace = true
+getrandom = "0.4"
+zip = { version = "9", default-features = false, features = ["deflate"] }

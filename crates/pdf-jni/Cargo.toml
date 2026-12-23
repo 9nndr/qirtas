@@ -1,0 +1,16 @@
+[package]
+name = "pdf-jni"
+version.workspace = true
+edition = "2021"
+description = "JNI bridge that exposes the offline PDF engine to the Android app"
+
+[lib]
+name = "qirtas_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+pdf-core = { workspace = true }
+jni = "0.21"
+serde_json = { workspace = true }
+serde = { workspace = true }
+image = { workspace = true }
