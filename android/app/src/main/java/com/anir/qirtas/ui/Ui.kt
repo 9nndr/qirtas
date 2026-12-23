@@ -47,7 +47,7 @@ import androidx.compose.ui.window.DialogProperties
 fun AppBar(
     title: String,
     onBack: (() -> Unit)? = null,
-    actions: @Composable RowScopeContent = {},
+    actions: RowScopeContent = {},
 ) {
     val palette = LocalPalette.current
     Row(

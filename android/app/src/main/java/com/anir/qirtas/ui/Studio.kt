@@ -511,7 +511,7 @@ fun SignatureDialog(state: AppState, onReady: (File) -> Unit) {
                 .border(1.dp, palette.line, RoundedCornerShape(10.dp))
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { p -> points = points + listOf(p) },
+                        onDragStart = { p -> points = points + listOf(listOf(p)) },
                         onDrag = { change, _ -> points = points.dropLast(1) + listOf(points.last() + change.position) },
                     )
                 },
