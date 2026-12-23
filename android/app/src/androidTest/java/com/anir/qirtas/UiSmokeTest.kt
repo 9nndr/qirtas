@@ -49,7 +49,7 @@ class UiSmokeTest {
         rule.waitForIdle()
         rule.onNodeWithTag("tool_edit").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("No document open").assertExists()
+        rule.onNodeWithText("Search tools").assertIsDisplayed()
     }
 
     @Test(timeout = 120_000)
