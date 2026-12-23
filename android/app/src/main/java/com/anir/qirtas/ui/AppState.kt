@@ -112,12 +112,12 @@ class AppState(val context: Context) {
         return Lang.fromCode(device).takeIf { it.code == device } ?: Lang.AR
     }
 
-    fun setLang(value: Lang) {
+    fun chooseLang(value: Lang) {
         lang = value
         Prefs.language = value.code
     }
 
-    fun setPaper(value: Boolean) {
+    fun choosePaper(value: Boolean) {
         paper = value
         Prefs.theme = if (value) "paper" else "dark"
     }

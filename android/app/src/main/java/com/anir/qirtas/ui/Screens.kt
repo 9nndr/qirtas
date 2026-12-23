@@ -315,7 +315,7 @@ fun SettingsScreen(state: AppState) {
                     ChoiceRow(
                         options = listOf("dark" to state.t("dark"), "paper" to state.t("paper")),
                         selected = if (state.paper) "paper" else "dark",
-                        onSelect = { state.setPaper(it == "paper") },
+                        onSelect = { state.choosePaper(it == "paper") },
                     )
                 }
             }
@@ -375,7 +375,7 @@ fun SettingsScreen(state: AppState) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { state.setLang(lang); langOpen = false }
+                        .clickable { state.chooseLang(lang); langOpen = false }
                         .padding(vertical = Space.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
