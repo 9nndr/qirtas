@@ -285,7 +285,7 @@ fun AllToolsScreen(state: AppState, onTool: (String) -> Unit) {
             modifier = Modifier.fillMaxSize(),
         ) {
             items(visible) { tool ->
-                ToolTile(iconFor(tool.id), state.t(tool.titleKey)) { onTool(tool.id) }
+                ToolTile(iconFor(tool.id), state.t(tool.titleKey), tag = "tool_${tool.id}") { onTool(tool.id) }
             }
         }
     }

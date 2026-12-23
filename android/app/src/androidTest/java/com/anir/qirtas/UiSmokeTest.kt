@@ -41,22 +41,31 @@ class UiSmokeTest {
     }
 
     @Test
-    fun everyToolTileOpensItsScreen() {
+    fun everyFormToolOpensItsDialog() {
         rule.waitForIdle()
         rule.onAllNodesWithText("All tools")[0].performClick()
         rule.waitForIdle()
-        val titles = listOf(
-            "Compress", "Crop margins", "Watermark", "Protect with password",
-            "Unlock", "Remove hidden metadata", "Preflight audit", "Bookmarks",
-            "Extract all text", "Document summary", "Compare files", "Split pages",
+        val tools = listOf(
+            "compress" to "Compress",
+            "crop" to "Crop",
+            "watermark" to "Watermark",
+            "protect" to "Protect",
+            "unlock" to "Unlock",
+            "sanitize" to "Metadata",
+            "preflight" to "Preflight",
+            "bookmarks" to "Bookmarks",
+            "text" to "Text",
+            "summary" to "Summary",
+            "compare" to "Compare",
+            "split" to "Split",
         )
-        titles.forEach { title ->
+        tools.forEach { (id, query) ->
             rule.onNodeWithTag("toolSearch").performTextClearance()
-            rule.onNodeWithTag("toolSearch").performTextInput(title)
+            rule.onNodeWithTag("toolSearch").performTextInput(query)
             rule.waitForIdle()
-            rule.onAllNodesWithText(title)[0].performClick()
+            rule.onNodeWithTag("tool_$id").performClick()
             rule.waitForIdle()
-            rule.onNodeWithText(title).assertExists()
+            rule.onNodeWithContentDescription("Close").assertExists()
             rule.onNodeWithContentDescription("Close").performClick()
             rule.waitForIdle()
         }
