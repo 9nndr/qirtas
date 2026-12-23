@@ -183,7 +183,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                                             if (mode == Mode.REGION) {
                                                 selection = androidx.compose.ui.geometry.Rect(start.x / size.width, start.y / size.height, start.x / size.width, start.y / size.height)
                                             } else {
-                                                strokes = strokes + listOf(start)
+                                                strokes = strokes + listOf(listOf(start))
                                             }
                                         },
                                         onDrag = { change, _ ->

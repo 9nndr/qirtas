@@ -149,7 +149,7 @@ fun ToolTile(icon: ImageVector, title: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
+fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(11.dp)
     Box(
@@ -170,7 +170,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, enabled: Boolean = true, mo
 }
 
 @Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color? = null) {
+fun GhostButton(text: String, modifier: Modifier = Modifier, tint: Color? = null, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(11.dp)
     Box(
