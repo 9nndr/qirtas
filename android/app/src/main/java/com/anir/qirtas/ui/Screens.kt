@@ -282,7 +282,7 @@ fun AllToolsScreen(state: AppState, onTool: (String) -> Unit) {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(Space.md),
             horizontalArrangement = Arrangement.spacedBy(Space.sm),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("toolsGrid"),
         ) {
             items(visible) { tool ->
                 ToolTile(iconFor(tool.id), state.t(tool.titleKey), tag = "tool_${tool.id}") { onTool(tool.id) }

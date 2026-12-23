@@ -1,14 +1,14 @@
 package com.anir.qirtas
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -46,22 +46,11 @@ class UiSmokeTest {
         rule.onAllNodesWithText("All tools")[0].performClick()
         rule.waitForIdle()
         val tools = listOf(
-            "compress" to "Compress",
-            "crop" to "Crop",
-            "watermark" to "Watermark",
-            "protect" to "Protect",
-            "unlock" to "Unlock",
-            "sanitize" to "Metadata",
-            "preflight" to "Preflight",
-            "bookmarks" to "Bookmarks",
-            "text" to "Text",
-            "summary" to "Summary",
-            "compare" to "Compare",
-            "split" to "Split",
+            "compress", "crop", "watermark", "protect", "unlock", "sanitize",
+            "preflight", "bookmarks", "text", "summary", "compare", "split", "combine",
         )
-        tools.forEach { (id, query) ->
-            rule.onNodeWithTag("toolSearch").performTextClearance()
-            rule.onNodeWithTag("toolSearch").performTextInput(query)
+        tools.forEach { id ->
+            rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_$id"))
             rule.waitForIdle()
             rule.onNodeWithTag("tool_$id").performClick()
             rule.waitForIdle()
