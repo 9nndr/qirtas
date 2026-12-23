@@ -323,6 +323,26 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
             }
         }
 
+        "combine" -> {
+            val picked = remember { mutableListOf<File>() }
+            var tick by remember { mutableStateOf(0) }
+            val picker = rememberFilePicker(state) { file -> picked.add(file); tick++ }
+            ToolDialog(state.t("merge"), onClose) {
+                PrimaryButton(state.t("select_pdf")) { picker() }
+                Spacer(Modifier.height(Space.sm))
+                Text("${picked.size}", color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(Space.sm))
+                PrimaryButton(state.t("apply"), enabled = picked.size >= 2) {
+                    state.run {
+                        val out = workingFile(state, "merged")
+                        Engine.merge(picked.toList(), out)
+                        state.openNew(out, "merged.pdf")
+                    }
+                    onClose()
+                }
+            }
+        }
+
         "preflight" -> {
             var report by remember { mutableStateOf<com.anir.qirtas.engine.Preflight?>(null) }
             ToolDialog(state.t("preflight"), onClose) {

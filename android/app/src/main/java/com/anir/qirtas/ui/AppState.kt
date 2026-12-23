@@ -106,6 +106,7 @@ class AppState(val context: Context) {
     var recent by mutableStateOf(Prefs.recent)
     var toolsFilter by mutableStateOf("")
     var toolCategory by mutableStateOf("all")
+    var pendingMode by mutableStateOf<String?>(null)
 
     private fun defaultLang(): Lang {
         val device = java.util.Locale.getDefault().language

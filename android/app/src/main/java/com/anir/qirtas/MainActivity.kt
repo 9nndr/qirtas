@@ -79,11 +79,34 @@ private fun Root(state: AppState) {
             state.openNew(file, Files.displayName(file))
         }
 
+        val placement = mapOf(
+            "add_text" to "add_text",
+            "comment" to "note",
+            "highlight" to "region",
+            "redact" to "region",
+            "stamp" to "region",
+            "sign" to "region",
+            "insert_image" to "region",
+            "draw" to "draw",
+            "edit" to "text",
+        )
+        val openTool: (String) -> Unit = { id ->
+            val mode = placement[id]
+            if (mode != null && state.doc != null) {
+                state.pendingMode = mode
+                state.screen = Screen.Studio
+            } else if (mode != null) {
+                state.error = state.t("no_document")
+            } else {
+                activeTool = id
+            }
+        }
+
         when (state.screen) {
             Screen.Home -> HomeScreen(
                 state = state,
                 onOpen = { openPicker() },
-                onTool = { id -> activeTool = id },
+                onTool = openTool,
             )
             Screen.Tools -> AllToolsScreen(state = state, onTool = { id -> activeTool = id })
             Screen.Studio -> StudioScreen(state = state, onTool = { id -> activeTool = id })

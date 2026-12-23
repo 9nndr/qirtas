@@ -304,6 +304,8 @@ fun SettingsScreen(state: AppState) {
     val palette = LocalPalette.current
     var langOpen by remember { mutableStateOf(false) }
     var checkResult by remember { mutableStateOf<String?>(null) }
+    var updateInfo by remember { mutableStateOf<String?>(null) }
+    var updateUrl by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
         AppBar(title = state.t("settings"), onBack = { state.screen = Screen.Home })
@@ -358,9 +360,43 @@ fun SettingsScreen(state: AppState) {
             item {
                 Spacer(Modifier.height(Space.sm))
                 CardBox(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = state.t("check_updates"),
+                        color = palette.text,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                state.run {
+                                    val release = com.anir.qirtas.update.Updater.latest()
+                                    updateInfo = when {
+                                        release == null -> state.t("tool_failed")
+                                        com.anir.qirtas.update.Updater.isNewer(release.version, com.anir.qirtas.update.Updater.currentVersion()) ->
+                                            "${state.t("update_available")}: ${release.version}"
+                                        else -> state.t("up_to_date")
+                                    }
+                                    updateUrl = release?.apkUrl
+                                }
+                            }
+                            .padding(vertical = Space.xs),
+                    )
+                    updateInfo?.let { info ->
+                        Text(info, color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                        updateUrl?.let { url ->
+                            Spacer(Modifier.height(Space.xs))
+                            GhostButton(state.t("share"), modifier = Modifier.fillMaxWidth()) {
+                                com.anir.qirtas.update.Updater.openDownload(state.context, url)
+                            }
+                        }
+                    }
+                }
+            }
+            item {
+                Spacer(Modifier.height(Space.sm))
+                CardBox(modifier = Modifier.fillMaxWidth()) {
                     Text(state.t("version"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                     Text(
-                        text = runCatching { com.anir.qirtas.engine.Engine.version() }.getOrDefault("—"),
+                        text = com.anir.qirtas.update.Updater.currentVersion(),
                         color = palette.text,
                         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                     )

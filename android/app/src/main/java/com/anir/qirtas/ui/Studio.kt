@@ -95,6 +95,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     var regionDialog by remember { mutableStateOf(false) }
     var elements by remember { mutableStateOf<PageElements?>(null) }
     var editTextBlock by remember { mutableStateOf<com.anir.qirtas.engine.TextBlock?>(null) }
+    var editImageBlock by remember { mutableStateOf<com.anir.qirtas.engine.ImageBlock?>(null) }
     var notePoint by remember { mutableStateOf<Offset?>(null) }
     var textPoint by remember { mutableStateOf<Offset?>(null) }
     var signatureFile by remember { mutableStateOf<File?>(null) }
@@ -105,6 +106,17 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     val vScroll = rememberScrollState()
     val picker = rememberImagePicker(state) { file -> signatureFile = file; mode = Mode.REGION; regionAction = RegionAction.SIGNATURE }
     val saveCopy = rememberSaver(state, doc.displayName) { name -> state.done("${state.t("saved_to")} $name") }
+
+    LaunchedEffect(state.pendingMode) {
+        when (state.pendingMode) {
+            "add_text" -> mode = Mode.ADD_TEXT
+            "note" -> mode = Mode.NOTE
+            "region" -> mode = Mode.REGION
+            "draw" -> mode = Mode.DRAW
+            "text" -> mode = Mode.TEXT
+        }
+        if (state.pendingMode != null) state.pendingMode = null
+    }
 
     LaunchedEffect(doc.revision, state.page) {
         bitmap = withContext(Dispatchers.IO) {
@@ -233,7 +245,14 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                                                 val block = el?.texts?.firstOrNull {
                                                     nx >= it.x && nx <= it.x + it.width && ny >= it.y && ny <= it.y + it.height
                                                 }
-                                                if (block != null) editTextBlock = block
+                                                if (block != null) {
+                                                    editTextBlock = block
+                                                } else {
+                                                    val image = el?.images?.firstOrNull {
+                                                        nx >= it.x && nx <= it.x + it.width && ny >= it.y && ny <= it.y + it.height
+                                                    }
+                                                    if (image != null) editImageBlock = image
+                                                }
                                             }
                                             else -> Unit
                                         }
@@ -465,6 +484,31 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                     state.done(state.t("tool_done"))
                 }
                 editTextBlock = null
+            }
+        }
+    }
+
+    editImageBlock?.let { image ->
+        val imagePicker = rememberImagePicker(state) { file ->
+            state.run {
+                doc.edit("replace_image") { from, to ->
+                    Engine.replaceImage(from, state.page, image.name, file, to)
+                }
+                state.done(state.t("tool_done"))
+            }
+            editImageBlock = null
+        }
+        ToolDialog(title = state.t("edit_image"), onDismiss = { editImageBlock = null }) {
+            Text(image.name, color = LocalPalette.current.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.height(Space.sm))
+            PrimaryButton(state.t("insert_image")) { imagePicker() }
+            Spacer(Modifier.height(Space.xs))
+            GhostButton(state.t("delete"), tint = LocalPalette.current.accent) {
+                state.run {
+                    doc.edit("delete_image") { from, to -> Engine.deleteImage(from, state.page, image.opIndex, to) }
+                    state.done(state.t("tool_done"))
+                }
+                editImageBlock = null
             }
         }
     }
