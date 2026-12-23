@@ -65,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -243,7 +244,7 @@ fun AllToolsScreen(state: AppState, onTool: (String) -> Unit) {
             placeholder = { Text(state.t("search_tools"), style = androidx.compose.material3.MaterialTheme.typography.bodySmall) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = palette.muted, modifier = Modifier.size(17.dp)) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md).testTag("toolSearch"),
         )
         Row(
             modifier = Modifier

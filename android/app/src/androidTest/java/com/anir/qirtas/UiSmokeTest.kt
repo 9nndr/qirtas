@@ -4,8 +4,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -25,7 +28,7 @@ class UiSmokeTest {
         rule.onAllNodesWithText("All tools")[0].performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Search tools").assertIsDisplayed()
-        rule.onAllNodesWithText("Compress")[0].assertExists()
+        rule.onAllNodesWithText("Edit PDF")[0].assertExists()
     }
 
     @Test
@@ -38,16 +41,19 @@ class UiSmokeTest {
     }
 
     @Test
-    fun everyToolTileOpensSomething() {
+    fun everyToolTileOpensItsScreen() {
         rule.waitForIdle()
         rule.onAllNodesWithText("All tools")[0].performClick()
         rule.waitForIdle()
         val titles = listOf(
             "Compress", "Crop margins", "Watermark", "Protect with password",
             "Unlock", "Remove hidden metadata", "Preflight audit", "Bookmarks",
-            "Extract all text", "Document summary", "Compare files",
+            "Extract all text", "Document summary", "Compare files", "Split pages",
         )
         titles.forEach { title ->
+            rule.onNodeWithTag("toolSearch").performTextClearance()
+            rule.onNodeWithTag("toolSearch").performTextInput(title)
+            rule.waitForIdle()
             rule.onAllNodesWithText(title)[0].performClick()
             rule.waitForIdle()
             rule.onNodeWithText(title).assertExists()
