@@ -74,4 +74,5 @@ Status of each row is recorded below once the emulator run is green.
 ## Verification log
 
 | Build | Engine self-check | Interface walkthrough | Notes |
-| (filled in after the emulator run) | | | |
+| v9 (run 51413504578) | 38/39 steps passed | failed on a test-selector mistake | The device run caught a real bug: search, bookmarks and forms returned a JSON array that the Kotlin bridge read as an object, so those three tools would have thrown. Fixed in the bridge (`rawArray`). The two UI failures were the test looking for text that is only a content description, and a missing wait for idle; both fixed. |
+| v10 | pending | pending | Re-run with the fixes. |

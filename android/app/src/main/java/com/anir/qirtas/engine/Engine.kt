@@ -103,15 +103,21 @@ object Engine {
 
     private external fun call(op: String, args: String): String
 
-    fun raw(op: String, args: JSONObject): JSONObject {
+    private fun envelope(op: String, args: JSONObject): JSONObject {
         val response = call(op, args.toString())
         if (response.isEmpty()) throw EngineError("engine did not answer")
-        val envelope = JSONObject(response)
-        if (!envelope.optBoolean("ok")) {
-            throw EngineError(envelope.optString("error", "engine error"))
+        val payload = JSONObject(response)
+        if (!payload.optBoolean("ok")) {
+            throw EngineError(payload.optString("error", "engine error"))
         }
-        return envelope.optJSONObject("data") ?: JSONObject()
+        return payload
     }
+
+    fun raw(op: String, args: JSONObject): JSONObject =
+        envelope(op, args).optJSONObject("data") ?: JSONObject()
+
+    fun rawArray(op: String, args: JSONObject): JSONArray =
+        envelope(op, args).optJSONArray("data") ?: JSONArray()
 
     fun version(): String = raw("version", JSONObject()).optString("engine", "1.0.0")
 
@@ -165,7 +171,7 @@ object Engine {
 
     fun search(path: File, query: String): List<SearchHit> {
         val out = mutableListOf<SearchHit>()
-        val arr = JSONArray(raw("search", JSONObject().put("path", path.absolutePath).put("query", query)).toString())
+        val arr = rawArray("search", JSONObject().put("path", path.absolutePath).put("query", query))
         for (i in 0 until arr.length()) {
             val h = arr.getJSONObject(i)
             out.add(SearchHit(h.optInt("page_number"), h.optString("snippet"), h.optInt("match_count")))
@@ -325,7 +331,7 @@ object Engine {
     }
 
     fun bookmarks(path: File): List<Bookmark> {
-        val arr = JSONArray(raw("bookmarks", JSONObject().put("path", path.absolutePath)).toString())
+        val arr = rawArray("bookmarks", JSONObject().put("path", path.absolutePath))
         val out = mutableListOf<Bookmark>()
         for (i in 0 until arr.length()) {
             val b = arr.getJSONObject(i)
@@ -335,7 +341,7 @@ object Engine {
     }
 
     fun forms(path: File): List<FormField> {
-        val arr = JSONArray(raw("forms", JSONObject().put("path", path.absolutePath)).toString())
+        val arr = rawArray("forms", JSONObject().put("path", path.absolutePath))
         val out = mutableListOf<FormField>()
         for (i in 0 until arr.length()) {
             val f = arr.getJSONObject(i)

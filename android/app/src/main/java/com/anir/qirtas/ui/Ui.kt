@@ -284,7 +284,7 @@ fun ToolDialog(title: String, onDismiss: () -> Unit, content: @Composable androi
                     color = palette.text,
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = null, tint = palette.muted)
+                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = palette.muted)
                 }
             }
             Column(

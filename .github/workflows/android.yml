@@ -145,11 +145,16 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            set +e
             gradle -p android connectedDebugAndroidTest --no-daemon
+            RESULT=$?
             adb shell am start -n com.anir.qirtas/.MainActivity
-            sleep 6
-            adb exec-out screencap -p > home.png || true
-            ls -l home.png || true
+            sleep 8
+            adb exec-out screencap -p > home.png
+            adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml ui.xml
+            adb logcat -d -t 400 > logcat.txt
+            ls -l home.png ui.xml logcat.txt
+            exit $RESULT
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -157,4 +162,6 @@ jobs:
           name: emulator-evidence
           path: |
             home.png
+            ui.xml
+            logcat.txt
             android/app/build/reports/androidTests/connected/**

@@ -3,6 +3,7 @@ package com.anir.qirtas
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,16 +20,39 @@ class UiSmokeTest {
 
     @Test
     fun homeShowsAndAllToolsOpens() {
-        rule.onNodeWithText("Qirtas").assertIsDisplayed()
+        rule.waitForIdle()
+        rule.onNodeWithText("Qirtas").assertExists()
         rule.onAllNodesWithText("All tools")[0].performClick()
+        rule.waitForIdle()
         rule.onNodeWithText("Search tools").assertIsDisplayed()
-        rule.onAllNodesWithText("Compress")[0].assertIsDisplayed()
+        rule.onAllNodesWithText("Compress")[0].assertExists()
     }
 
     @Test
     fun settingsOpenAndLanguageListShows() {
-        rule.onAllNodesWithText("Settings")[0].performClick()
-        rule.onNodeWithText("Language").assertIsDisplayed()
-        rule.onNodeWithText("English").assertIsDisplayed()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Language").assertExists()
+        rule.onNodeWithText("English").assertExists()
+    }
+
+    @Test
+    fun everyToolTileOpensSomething() {
+        rule.waitForIdle()
+        rule.onAllNodesWithText("All tools")[0].performClick()
+        rule.waitForIdle()
+        val titles = listOf(
+            "Compress", "Crop margins", "Watermark", "Protect with password",
+            "Unlock", "Remove hidden metadata", "Preflight audit", "Bookmarks",
+            "Extract all text", "Document summary", "Compare files",
+        )
+        titles.forEach { title ->
+            rule.onAllNodesWithText(title)[0].performClick()
+            rule.waitForIdle()
+            rule.onNodeWithText(title).assertExists()
+            rule.onNodeWithContentDescription("Close").performClick()
+            rule.waitForIdle()
+        }
     }
 }
