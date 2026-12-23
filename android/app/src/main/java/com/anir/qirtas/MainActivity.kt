@@ -1,50 +1,111 @@
 package com.anir.qirtas
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.anir.qirtas.engine.Engine
-import java.io.File
-import kotlin.concurrent.thread
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.anir.qirtas.data.Files
+import com.anir.qirtas.ui.AllToolsScreen
+import com.anir.qirtas.ui.AppState
+import com.anir.qirtas.ui.FormTool
+import com.anir.qirtas.ui.HomeScreen
+import com.anir.qirtas.ui.LocalLang
+import com.anir.qirtas.ui.LocalPalette
+import com.anir.qirtas.ui.OrganizeScreen
+import com.anir.qirtas.ui.QirtasTheme
+import com.anir.qirtas.ui.Screen
+import com.anir.qirtas.ui.SettingsScreen
+import com.anir.qirtas.ui.SpacesScreen
+import com.anir.qirtas.ui.StudioScreen
+import com.anir.qirtas.ui.BusyOverlay
+import com.anir.qirtas.ui.MessageBar
 
 class MainActivity : ComponentActivity() {
+
+    private lateinit var state: AppState
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        state = AppState(this)
+        handleIntent(intent)
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    var line by remember { mutableStateOf("…") }
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(text = "قرطاس", style = MaterialTheme.typography.headlineLarge)
-                        Text(text = line)
-                    }
-                    thread {
-                        line = runCatching {
-                            val dir = File(cacheDir, "selftest").apply { mkdirs() }
-                            val t = Engine.selfTest(dir)
-                            "engine ${Engine.version()} — ${t.passed}/${t.total}"
-                        }.getOrElse { "error: ${it.message}" }
-                    }
+            QirtasTheme(paperTheme = state.paper) {
+                val direction = if (state.lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+                CompositionLocalProvider(LocalLayoutDirection provides direction, LocalLang provides state.lang) {
+                    Root(state)
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
+        val uri = when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            else -> null
+        }
+        if (uri != null) state.open(uri, uri.lastPathSegment)
+    }
+}
+
+@Composable
+private fun Root(state: AppState) {
+    val palette = LocalPalette.current
+    Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+        var activeTool by remember { mutableStateOf<String?>(null) }
+        val openPicker = com.anir.qirtas.ui.rememberFilePicker(state) { file ->
+            state.openNew(file, Files.displayName(file))
+        }
+
+        when (state.screen) {
+            Screen.Home -> HomeScreen(
+                state = state,
+                onOpen = { openPicker() },
+                onTool = { id -> activeTool = id },
+            )
+            Screen.Tools -> AllToolsScreen(state = state, onTool = { id -> activeTool = id })
+            Screen.Studio -> StudioScreen(state = state, onTool = { id -> activeTool = id })
+            Screen.Organize -> OrganizeScreen(state = state)
+            Screen.Spaces -> SpacesScreen(state = state)
+            Screen.Settings -> SettingsScreen(state = state)
+            Screen.About -> SettingsScreen(state = state)
+        }
+
+        activeTool?.let { tool ->
+            FormTool(state = state, toolId = tool, onClose = { activeTool = null })
+        }
+
+        val message = state.error ?: state.message
+        if (message != null) {
+            MessageBar(
+                text = message,
+                isError = state.error != null,
+                onDismiss = { state.dismissMessage() },
+            )
+        }
+
+        BusyOverlay(busy = state.busy)
     }
 }

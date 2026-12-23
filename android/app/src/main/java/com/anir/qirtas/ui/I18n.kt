@@ -171,6 +171,8 @@ object I18n {
         "mode_region" to "Mark area",
         "mode_draw" to "Draw",
         "mode_note" to "Note",
+        "sanitize_hint" to "Strips the /Info dictionary and the XMP metadata stream from the file.",
+        "tool_hint" to "This tool works on the open document.",
     )
 
     private val ar = mapOf(
@@ -318,6 +320,8 @@ object I18n {
         "mode_region" to "تحديد منطقة",
         "mode_draw" to "رسم",
         "mode_note" to "ملاحظة",
+        "sanitize_hint" to "بيشيل قاموس /Info وبيانات XMP المخفية من الملف.",
+        "tool_hint" to "الأداة دي بتشتغل على المستند المفتوح.",
     )
 
     /** Chrome strings the ten shipped languages already had, kept as they were. */
