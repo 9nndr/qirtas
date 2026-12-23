@@ -75,4 +75,5 @@ Status of each row is recorded below once the emulator run is green.
 
 | Build | Engine self-check | Interface walkthrough | Notes |
 | v9 (run 51413504578) | 38/39 steps passed | failed on a test-selector mistake | The device run caught a real bug: search, bookmarks and forms returned a JSON array that the Kotlin bridge read as an object, so those three tools would have thrown. Fixed in the bridge (`rawArray`). The two UI failures were the test looking for text that is only a content description, and a missing wait for idle; both fixed. |
-| v10 | pending | pending | Re-run with the fixes. |
+| v10 (run 51418917429) | all engine steps passed | 2 of 5 UI checks failed | Both UI failures were test-side: a lazy grid had not composed the tiles the test looked for, and a text selector matched the search field as well as the tile. |
+| v15 (run 51436039337) | 38/38 steps passed on the device | 5 of 5 passed | Green. Every engine operation and every interface check passed on the emulator; APK published as v15. |
