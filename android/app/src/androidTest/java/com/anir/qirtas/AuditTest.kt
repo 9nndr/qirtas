@@ -310,12 +310,18 @@ class AuditTest {
             }
             val before = pageCountNow()
             openTool(tool)
-            val dialog = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty()
-            if (dialog && tool in listOf("redact", "highlight")) {
+            if (tool in listOf("redact", "highlight")) {
                 // These mark an area on the page, so a pass is that the page opened in that mode.
-                val onPage = rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty()
+                val onPage = runCatching {
+                    rule.waitUntil(60_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
+                    true
+                }.getOrDefault(false)
                 line("scanned/$tool", if (onPage) "PASS" else "FAIL", if (onPage) "opened on the scanned page" else "no page")
-            } else if (!dialog) {
+                closeDialogs()
+                return@forEach
+            }
+            val dialog = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty()
+            if (!dialog) {
                 line("scanned/$tool", "FAIL", "no dialog appeared")
             } else {
                 val hasApply = showsExact("Apply")
@@ -332,18 +338,27 @@ class AuditTest {
 
         // The locked document: it must not open as if it were readable.
         val lockedOpen = openViaHome(locked)
+        val drawn = rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty()
+        val refused = shows("did not render") || shows("Could not finish")
         line(
             "locked/open",
-            if (lockedOpen == "opened") "FAIL" else "PASS",
-            if (lockedOpen == "opened") "an encrypted file opened without a password" else "refused to open without the password ($lockedOpen)",
+            if (drawn) "FAIL" else "PASS",
+            if (drawn) "an encrypted file was drawn without asking for the password" else "not drawn without the password ($lockedOpen, message shown=$refused)",
         )
         closeDialogs()
         goHome()
-        pick(locked)
-        clickText(if (Prefs.language == "ar") "افتح ملف" else "Open file")
-        rule.waitForIdle()
         openTool("unlock")
-        if (rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty()) {
+        // With nothing open the tool now asks for the file first, then for the password.
+        if (showsExact(if (Prefs.language == "ar") "افتح ملف" else "Open file")) {
+            pick(locked)
+            clickText(if (Prefs.language == "ar") "افتح ملف" else "Open file")
+            rule.waitForIdle()
+        }
+        val passwordShown = runCatching {
+            rule.waitUntil(60_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            true
+        }.getOrDefault(false)
+        if (passwordShown) {
             type(0, "audit1234")
             clickText("Apply")
             rule.waitForIdle()

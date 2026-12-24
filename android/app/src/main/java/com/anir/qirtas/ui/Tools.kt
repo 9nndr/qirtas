@@ -45,6 +45,12 @@ fun workingFile(state: AppState, tag: String): File {
 fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
     val palette = LocalPalette.current
     val doc = state.doc
+    // A tool that needs a document, opened with none, used to show a form whose Apply could never
+    // work and no way to open a file. It now offers the file first, then comes back as itself.
+    if (doc == null && toolId !in listOf("images_to_pdf", "create_template", "combine")) {
+        StartOnDocumentTool(state, Catalog.byId(toolId)?.titleKey ?: toolId, toolId, onClose)
+        return
+    }
     when (toolId) {
         "compress" -> {
             var preset by remember { mutableStateOf("balanced") }
@@ -581,12 +587,19 @@ private fun StartOnDocumentTool(state: AppState, titleKey: String, toolId: Strin
             ToolEntry.PLACEMENT -> {
                 state.pendingMode = Catalog.modeFor(toolId)
                 state.screen = Screen.Studio
+                onClose()
             }
-            ToolEntry.ORGANIZE -> state.screen = Screen.Organize
-            ToolEntry.SPACES -> state.screen = Screen.Spaces
-            else -> state.screen = Screen.Studio
+            ToolEntry.ORGANIZE -> {
+                state.screen = Screen.Organize
+                onClose()
+            }
+            ToolEntry.SPACES -> {
+                state.screen = Screen.Spaces
+                onClose()
+            }
+            // A form tool stays open: with a document now in hand its own form takes over.
+            else -> Unit
         }
-        onClose()
     }
 
     // A document is already open: go straight there, with no prompt in between.
