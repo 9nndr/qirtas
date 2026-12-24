@@ -27,7 +27,7 @@ class UiSmokeTest {
     fun homeShowsAndAllToolsOpens() {
         rule.waitForIdle()
         rule.onNodeWithText("Paperbat").assertExists()
-        rule.onAllNodesWithText("All tools")[0].performClick()
+        rule.onNodeWithText("Browse all 34 PDF tools").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Search tools").assertIsDisplayed()
         rule.onAllNodesWithText("Edit PDF")[0].assertExists()
@@ -45,7 +45,7 @@ class UiSmokeTest {
     @Test(timeout = 120_000)
     fun openingAToolWithNoDocumentExplainsItself() {
         rule.waitForIdle()
-        rule.onAllNodesWithText("All tools")[0].performClick()
+        rule.onNodeWithText("Browse all 34 PDF tools").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("tool_edit").performClick()
         rule.waitForIdle()

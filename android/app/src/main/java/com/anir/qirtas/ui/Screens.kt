@@ -208,6 +208,16 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
             }
         }
 
+        item {
+            Spacer(Modifier.height(Space.md))
+            GroupCard {
+                SettingRow(
+                    title = state.t("browse_all"),
+                    onClick = { state.screen = Screen.Tools },
+                ) { Chevron() }
+            }
+        }
+
         item { SectionLabel(state.t("recent_files")) }
         if (state.recent.isEmpty()) {
             item {
