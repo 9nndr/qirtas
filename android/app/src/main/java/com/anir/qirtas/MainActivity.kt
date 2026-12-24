@@ -62,6 +62,12 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        intent.getStringExtra("open_path")?.let { path ->
+            if (java.io.File(path).exists()) {
+                state.openPath(path)
+                return
+            }
+        }
         val uri = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
@@ -72,7 +78,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Root(state: AppState) {
+internal fun Root(state: AppState) {
     val palette = LocalPalette.current
     Box(
         modifier = Modifier

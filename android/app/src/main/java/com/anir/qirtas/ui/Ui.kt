@@ -209,6 +209,7 @@ fun Field(
     numeric: Boolean = false,
     singleLine: Boolean = true,
     minLines: Int = 1,
+    tag: String? = null,
 ) {
     val palette = LocalPalette.current
     OutlinedTextField(
@@ -219,7 +220,10 @@ fun Field(
         minLines = minLines,
         keyboardOptions = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         textStyle = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.fillMaxWidth().padding(vertical = Space.xxs),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.xxs)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
     )
 }
 

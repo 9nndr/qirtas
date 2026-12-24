@@ -5,8 +5,10 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +59,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.anir.qirtas.data.Files
@@ -102,6 +105,8 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     var signatureDialog by remember { mutableStateOf(false) }
     var stampDialog by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(1f) }
+    var rendering by remember { mutableStateOf(true) }
+    var jumpOpen by remember { mutableStateOf(false) }
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
     val picker = rememberImagePicker(state) { file -> signatureFile = file; mode = Mode.REGION; regionAction = RegionAction.SIGNATURE }
@@ -119,13 +124,17 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     }
 
     LaunchedEffect(doc.revision, state.page) {
-        bitmap = withContext(Dispatchers.IO) {
+        rendering = true
+        val page = state.page
+        val frame = withContext(Dispatchers.IO) {
             runCatching {
-                val out = File(Files.cacheDir(context, "render"), "page_${state.page}_${doc.revision}.png")
-                Engine.render(doc.current, state.page, 2.2f, out)
+                val out = File(Files.cacheDir(context, "render"), "page_${page}_${doc.revision}.png")
+                Engine.render(doc.current, page, 2.0f, out)
                 BitmapFactory.decodeFile(out.absolutePath)
             }.getOrNull()
         }
+        if (frame != null) bitmap = frame
+        rendering = false
         elements = null
     }
 
@@ -172,6 +181,13 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (rendering) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.sm).size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = palette.accent,
+                )
+            }
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val width = maxWidth * zoom
                 val bmp = bitmap
@@ -188,6 +204,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                             .width(width)
                             .height(height)
                             .background(Color.White)
+                            .testTag("pageArea")
                             .pointerInput(mode, doc.revision, state.page) {
                                 if (mode == Mode.REGION || mode == Mode.DRAW) {
                                     detectDragGestures(
@@ -258,6 +275,19 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                                         }
                                     }
                                 }
+                            }
+                            .pointerInput(mode, doc.revision, state.page) {
+                                if (mode == Mode.VIEW) {
+                                    var total = 0f
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { total = 0f },
+                                        onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+                                        onDragEnd = {
+                                            if (total < -90f && state.page < doc.pageCount) state.page += 1
+                                            if (total > 90f && state.page > 1) state.page -= 1
+                                        },
+                                    )
+                                }
                             },
                     ) {
                         if (bmp != null) {
@@ -299,24 +329,72 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().background(palette.surface).padding(Space.xs),
+            modifier = Modifier.fillMaxWidth().background(palette.surface).padding(horizontal = Space.xs, vertical = Space.xxs),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            IconButton(onClick = { if (state.page > 1) state.page -= 1 }) {
-                Text("‹", color = palette.text, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+            IconButton(
+                onClick = { if (state.page > 1) state.page -= 1 },
+                enabled = state.page > 1,
+                modifier = Modifier.testTag("prevPage"),
+            ) {
+                Text(
+                    "‹",
+                    color = if (state.page > 1) palette.text else palette.muted.copy(alpha = 0.4f),
+                    style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                )
             }
-            IconButton(onClick = { zoom = (zoom - 0.25f).coerceAtLeast(0.75f) }) { Text("−", color = palette.text) }
-            IconButton(onClick = { zoom = 1f }) { Text(state.t("zoom_fit"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall) }
-            IconButton(onClick = { zoom = (zoom + 0.25f).coerceAtMost(4f) }) { Text("+", color = palette.text) }
-            IconButton(onClick = { if (state.page < doc.pageCount) state.page += 1 }) {
-                Text("›", color = palette.text, style = androidx.compose.material3.MaterialTheme.typography.headlineMedium)
+            Box(
+                modifier = Modifier
+                    .testTag("pageCounter")
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(palette.card)
+                    .clickable { jumpOpen = true }
+                    .padding(horizontal = Space.md, vertical = Space.xs),
+            ) {
+                Text(
+                    text = "${state.t("page")} ${state.page} ${state.t("of")} ${doc.pageCount}",
+                    color = palette.text,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                )
+            }
+            IconButton(onClick = { zoom = (zoom - 0.25f).coerceAtLeast(0.75f) }) {
+                Text("−", color = palette.text)
+            }
+            IconButton(onClick = { zoom = 1f }) {
+                Text(state.t("zoom_fit"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = { zoom = (zoom + 0.25f).coerceAtMost(4f) }) {
+                Text("+", color = palette.text)
             }
             IconButton(onClick = { state.screen = Screen.Organize }) {
                 Icon(Icons.Rounded.GridView, contentDescription = state.t("organize"), tint = palette.text)
             }
-            IconButton(onClick = { onTool("all") }) {
-                Icon(Icons.Rounded.Add, contentDescription = state.t("all_tools"), tint = palette.accent)
+            IconButton(
+                onClick = { if (state.page < doc.pageCount) state.page += 1 },
+                enabled = state.page < doc.pageCount,
+                modifier = Modifier.testTag("nextPage"),
+            ) {
+                Text(
+                    "›",
+                    color = if (state.page < doc.pageCount) palette.text else palette.muted.copy(alpha = 0.4f),
+                    style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
+                )
+            }
+        }
+    }
+
+    if (jumpOpen) {
+        var value by remember { mutableStateOf(state.page.toString()) }
+        ToolDialog(title = state.t("jump_page"), onDismiss = { jumpOpen = false }) {
+            Field("${state.t("page")} 1–${doc.pageCount}", value, { input -> value = input.filter { it.isDigit() } }, numeric = true, tag = "jumpField")
+            Spacer(Modifier.height(Space.sm))
+            PrimaryButton(state.t("apply"), modifier = Modifier.testTag("jumpApply")) {
+                val target = value.toIntOrNull()
+                if (target != null && target in 1..doc.pageCount) {
+                    state.page = target
+                }
+                jumpOpen = false
             }
         }
     }
