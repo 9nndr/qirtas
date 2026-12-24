@@ -89,6 +89,23 @@ import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/**
+ * Runs one engine render off the main thread on its own worker, so a render that never returns
+ * cannot block the renders that follow it.
+ */
+private val renderPool = java.util.concurrent.Executors.newCachedThreadPool()
+
+private suspend fun renderOnWorker(block: () -> android.graphics.Bitmap?): android.graphics.Bitmap? =
+    suspendCancellableCoroutine { continuation ->
+        renderPool.execute {
+            val result = runCatching { block() }.getOrNull()
+            if (continuation.isActive) continuation.resume(result)
+        }
+    }
 
 private enum class Mode { VIEW, REGION, DRAW, NOTE, TEXT, ADD_TEXT }
 
@@ -135,6 +152,8 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     var moreOpen by remember { mutableStateOf(false) }
     var scrollMode by remember { mutableStateOf(Prefs.scrollMode) }
     var rendering by remember { mutableStateOf(true) }
+    var renderError by remember { mutableStateOf<String?>(null) }
+    var retryTick by remember { mutableStateOf(0) }
     var renderScale by remember { mutableStateOf(2f) }
     var thumbPath by remember { mutableStateOf<String?>(null) }
     var jumpOpen by remember { mutableStateOf(false) }
@@ -153,24 +172,59 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     }
 
     // Render at the resolution the current zoom needs, so a zoomed page stays sharp instead of
-    // showing an upscaled bitmap. Zooming out never re-renders, and a short delay keeps a pinch smooth.
+    // showing an upscaled bitmap. A page already rendered is reused as-is, so coming back from
+    // another screen never re-renders and never shows a spinner.
     val wantedScale = (2f * zoom).coerceIn(2f, 4f)
-    LaunchedEffect(doc.revision, state.page, wantedScale) {
+    val pageKey = "${doc.current.absolutePath}|${doc.revision}|${state.page}|$wantedScale"
+    LaunchedEffect(pageKey, retryTick) {
+        val cached = state.cachedPage(pageKey)
+        if (cached != null) {
+            bitmap = cached
+            rendering = false
+            renderError = null
+            elements = null
+            return@LaunchedEffect
+        }
         if (wantedScale > renderScale) kotlinx.coroutines.delay(200)
         rendering = true
+        renderError = null
         val page = state.page
         val scale = wantedScale
-        val frame = withContext(Dispatchers.IO) {
-            runCatching {
-                val out = File(Files.cacheDir(context, "render"), "page_${page}_${doc.revision}_${scale}.png")
-                Engine.render(doc.current, page, scale, out)
-                BitmapFactory.decodeFile(out.absolutePath)
-            }.getOrNull()
+        val file = doc.current
+        // A render that never comes back must not leave the screen on a spinner forever.
+        val frame = withTimeoutOrNull(20_000) {
+            renderOnWorker {
+                runCatching {
+                    val dir = Files.cacheDir(context, "render")
+                    val out = File(dir, "page_${page}_${file.lastModified()}_${scale}.png")
+                    val tmp = File(dir, "page_${page}_${file.lastModified()}_${scale}.part.png")
+                    if (tmp.exists()) tmp.delete()
+                    val rendered = Engine.render(file, page, scale, tmp)
+                    val bitmap = BitmapFactory.decodeFile(tmp.absolutePath)
+                    // A decoder will happily hand back half a PNG. Only accept a page whose pixels
+                    // match the size the engine says it produced, so a page is never left half drawn.
+                    val complete = bitmap != null &&
+                        bitmap.width >= rendered.width - 1 &&
+                        bitmap.height >= rendered.height - 1
+                    if (complete) {
+                        if (out.exists()) out.delete()
+                        tmp.renameTo(out)
+                        bitmap
+                    } else {
+                        tmp.delete()
+                        null
+                    }
+                }.getOrNull()
+            }
         }
         if (frame != null) {
+            state.cachePage(pageKey, frame)
             bitmap = frame
             // A small copy of the page he stopped on, for the recent list.
             thumbPath = Recents.writeThumb(context, state.openedPath ?: doc.current.absolutePath, frame) ?: thumbPath
+            renderError = null
+        } else if (frame == null && renderError == null) {
+            renderError = state.t("render_failed")
         }
         renderScale = scale
         rendering = false
@@ -279,6 +333,18 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                     strokeWidth = 2.dp,
                     color = palette.accent,
                 )
+            }
+            renderError?.let { problem ->
+                Column(
+                    modifier = Modifier.align(Alignment.Center).padding(Space.lg).testTag("renderError"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(problem, color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(Space.sm))
+                    PrimaryButton(state.t("retry"), modifier = Modifier.testTag("renderRetry")) {
+                        retryTick += 1
+                    }
+                }
             }
             if (scrollMode) {
                 ContinuousPages(
@@ -479,7 +545,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                             bitmap = bmp.asImageBitmap(),
                             contentDescription = null,
                             contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().testTag("pageImage"),
                         )
                     }
                     Canvas(modifier = Modifier.fillMaxSize()) {

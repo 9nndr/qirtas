@@ -114,6 +114,27 @@ class AppState(val context: Context) {
     var openedPath by mutableStateOf<String?>(null)
     /** Vertical offset to restore in the continuous layout. */
     var pendingOffset by mutableStateOf(0)
+
+    /**
+     * Rendered pages, kept outside the screen so leaving the viewer for the tools list and coming
+     * back shows the same page immediately instead of rendering it again.
+     */
+    private val pageCache = LinkedHashMap<String, android.graphics.Bitmap>()
+
+    fun cachedPage(key: String): android.graphics.Bitmap? = pageCache[key]
+
+    fun cachePage(key: String, bitmap: android.graphics.Bitmap) {
+        pageCache[key] = bitmap
+        while (pageCache.size > 8) {
+            val oldest = pageCache.keys.firstOrNull() ?: break
+            pageCache.remove(oldest)
+        }
+    }
+
+    /** Drops cached pages for a document, after an edit changed its content. */
+    fun forgetPages() {
+        pageCache.clear()
+    }
     var toolsFilter by mutableStateOf("")
     var toolCategory by mutableStateOf("all")
     var pendingMode by mutableStateOf<String?>(null)
