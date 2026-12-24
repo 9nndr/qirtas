@@ -81,6 +81,8 @@ fun OrganizeScreen(state: AppState) {
     val sessionKey = remember { doc.current.absolutePath }
     var order by remember(sessionKey) { mutableStateOf((1..doc.pageCount).toList()) }
     val rotations = remember(sessionKey) { mutableStateMapOf<Int, Int>() }
+    // Keyed by position in `order`, not by page number: a duplicated page would otherwise make two
+    // tiles share one selection and act twice.
     val selected = remember(sessionKey) { mutableStateMapOf<Int, Boolean>() }
     val thumbs = remember(sessionKey) { mutableStateMapOf<Int, android.graphics.Bitmap>() }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -101,7 +103,9 @@ fun OrganizeScreen(state: AppState) {
         }
     }
 
-    fun selection(): List<Int> = order.filter { selected[it] == true }
+    fun selectedIndices(): List<Int> = order.indices.filter { selected[it] == true }
+
+    fun selection(): List<Int> = selectedIndices().map { order[it] }
 
     /** Writes the current order and rotations to a new revision of the document. */
     fun saveOrder(tag: String, newOrder: List<Int>, newRotations: Map<Int, Int>, message: String) {
@@ -111,6 +115,7 @@ fun OrganizeScreen(state: AppState) {
             doc.replaceWith(out)
             thumbs.clear()
             order = newOrder
+            selected.clear()
             rotations.clear()
             rotations.putAll(newRotations)
             state.done(message)
@@ -125,7 +130,7 @@ fun OrganizeScreen(state: AppState) {
     }
 
     fun remove() {
-        val drop = selection()
+        val drop = selectedIndices()
         if (drop.isEmpty()) {
             state.error = state.t("select_pages_first")
             return
@@ -134,19 +139,22 @@ fun OrganizeScreen(state: AppState) {
             state.error = state.t("cannot_delete_all")
             return
         }
-        val next = order.filter { it !in drop }
+        val next = order.filterIndexed { index, _ -> index !in drop }
         selected.clear()
         saveOrder("delete", next, rotations.toMap(), "${state.t("delete_page")} · ${drop.size}")
     }
 
     fun duplicate() {
-        val picks = selection()
+        val picks = selectedIndices()
         if (picks.isEmpty()) {
             state.error = state.t("select_pages_first")
             return
         }
-        val next = order.toMutableList()
-        picks.forEach { page -> next.add(next.indexOf(page) + 1, page) }
+        val next = mutableListOf<Int>()
+        order.forEachIndexed { index, page ->
+            next.add(page)
+            if (selected[index] == true) next.add(page)
+        }
         saveOrder("duplicate", next, rotations.toMap(), "${state.t("duplicate_page")} · ${picks.size}")
     }
 
@@ -216,7 +224,7 @@ fun OrganizeScreen(state: AppState) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.xxs),
             horizontalArrangement = Arrangement.spacedBy(Space.xs),
         ) {
-            GhostButton(state.t("select_all"), Modifier.weight(1f)) { order.forEach { selected[it] = true } }
+            GhostButton(state.t("select_all"), Modifier.weight(1f)) { order.indices.forEach { selected[it] = true } }
             GhostButton(state.t("clear_selection"), Modifier.weight(1f)) { selected.clear() }
         }
 
@@ -229,7 +237,7 @@ fun OrganizeScreen(state: AppState) {
             modifier = Modifier.fillMaxSize().testTag("pagesGrid"),
         ) {
             itemsIndexed(order) { index, page ->
-                val isSelected = selected[page] == true
+                val isSelected = selected[index] == true
                 val shape = RoundedCornerShape(10.dp)
                 Column(
                     modifier = Modifier
@@ -244,7 +252,7 @@ fun OrganizeScreen(state: AppState) {
                                 state.screen = Screen.Studio
                             },
                             onLongClick = {
-                                if (selected[page] == true) selected.remove(page) else selected[page] = true
+                                if (selected[index] == true) selected.remove(index) else selected[index] = true
                             },
                         )
                         .pointerInput(order) {
@@ -291,7 +299,7 @@ fun OrganizeScreen(state: AppState) {
                         Box(modifier = Modifier.align(Alignment.TopEnd)) {
                             IconButton(
                                 onClick = {
-                                    if (selected[page] == true) selected.remove(page) else selected[page] = true
+                                    if (selected[index] == true) selected.remove(index) else selected[index] = true
                                 },
                                 modifier = Modifier.size(30.dp).testTag("select_$page"),
                             ) {

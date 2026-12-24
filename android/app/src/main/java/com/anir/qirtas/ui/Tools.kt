@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -326,9 +327,8 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
         }
 
         "combine" -> {
-            val picked = remember { mutableListOf<File>() }
-            var tick by remember { mutableStateOf(0) }
-            val picker = rememberFilePicker(state) { file -> picked.add(file); tick++ }
+            val picked = remember { mutableStateListOf<File>() }
+            val picker = rememberFilePicker(state) { file -> picked.add(file) }
             ToolDialog(state.t("merge"), onClose) {
                 PrimaryButton(state.t("select_pdf")) { picker() }
                 Spacer(Modifier.height(Space.sm))
@@ -664,9 +664,8 @@ private fun CompareTool(state: AppState, onClose: () -> Unit) {
 
 @Composable
 private fun ImagesToPdfTool(state: AppState, onClose: () -> Unit) {
-    val picked = remember { mutableListOf<File>() }
-    var tick by remember { mutableStateOf(0) }
-    val picker = rememberImagePicker(state) { file -> picked.add(file); tick++ }
+    val picked = remember { mutableStateListOf<File>() }
+    val picker = rememberImagePicker(state) { file -> picked.add(file) }
 
     ToolDialog(state.t("images_to_pdf"), onClose) {
         PrimaryButton(state.t("select_image")) { picker() }

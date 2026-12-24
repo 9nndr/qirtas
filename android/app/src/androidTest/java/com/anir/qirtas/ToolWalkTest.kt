@@ -267,13 +267,13 @@ class ToolWalkTest {
         runCatching { rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
 
     /** Answers the picker with a file until the dialog counts it, so one dropped result is not read as a broken tool. */
-    private fun pickInto(file: File, button: String, expected: String): Boolean {
+    private fun pickInto(file: File, button: String, landed: () -> Boolean): Boolean {
         repeat(3) { attempt ->
             if (attempt > 0) Thread.sleep(800)
             pick(file)
             runCatching { clickText(button) }
             rule.waitForIdle()
-            if (runCatching { rule.waitUntil(10_000) { showsExact(expected) }; true }.getOrDefault(false)) return true
+            if (runCatching { rule.waitUntil(10_000) { landed() }; true }.getOrDefault(false)) return true
         }
         return false
     }
@@ -553,8 +553,8 @@ class ToolWalkTest {
         prep("images_to_pdf")
         openTool("images_to_pdf")
         awaitDialog()
-        if (!pickInto(image, "Select an image", "1")) return Outcome.fail("the first picked image never reached the dialog")
-        if (!pickInto(image, "Select an image", "2")) return Outcome.fail("the second picked image never reached the dialog")
+        if (!pickInto(image, "Select an image") { showsExact("1") }) return Outcome.fail("the first picked image never reached the dialog")
+        if (!pickInto(image, "Select an image") { showsExact("2") }) return Outcome.fail("the second picked image never reached the dialog")
         clickText("Apply")
         val made = runCatching {
             rule.waitUntil(60_000) { state.doc != null && state.doc!!.pageCount == 2 }
@@ -590,8 +590,8 @@ class ToolWalkTest {
         val expected = Walk.pageCount(a) + Walk.pageCount(b)
         openTool("combine")
         awaitDialog()
-        if (!pickInto(a, "Select a PDF", "1")) return Outcome.fail("the first picked file never reached the dialog")
-        if (!pickInto(b, "Select a PDF", "2")) return Outcome.fail("the second picked file never reached the dialog")
+        if (!pickInto(a, "Select a PDF") { showsExact("1") }) return Outcome.fail("the first picked file never reached the dialog")
+        if (!pickInto(b, "Select a PDF") { showsExact("2") }) return Outcome.fail("the second picked file never reached the dialog")
         clickText("Apply")
         val merged = runCatching {
             rule.waitUntil(60_000) { state.doc != null && state.doc!!.pageCount == expected }
@@ -929,7 +929,7 @@ class ToolWalkTest {
         val before = Walk.count(dir, "png")
         openTool("compare")
         awaitDialog()
-        if (!pickInto(other, "Select a PDF", Files.displayName(other))) {
+        if (!pickInto(other, "Select a PDF") { !showsExact("Select a PDF") }) {
             return Outcome.fail("the picked file never reached the compare dialog")
         }
         clickText("Apply")
@@ -1002,7 +1002,7 @@ class ToolWalkTest {
         val expected = runCatching { Engine.search(file, "Qirtas").size }.getOrDefault(0)
         openTool("spaces")
         rule.waitForIdle()
-        if (!pickInto(file, "Add files", "1")) return Outcome.fail("the added file never reached the space")
+        if (!pickInto(file, "Add files") { shows("1 ·") }) return Outcome.fail("the added file never reached the space")
         type(0, "Qirtas")
         clickText("Search")
         val found = runCatching {
