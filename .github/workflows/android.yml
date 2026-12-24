@@ -68,13 +68,13 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p out
-          find android/app/build/outputs/apk/release -name "*.apk" -exec cp {} out/qirtas.apk \;
+          find android/app/build/outputs/apk/release -name "*.apk" -exec cp {} out/paperbat.apk \;
           ls -l out
 
       - uses: actions/upload-artifact@v4
         with:
-          name: qirtas-apk
-          path: out/qirtas.apk
+          name: paperbat-apk
+          path: out/paperbat.apk
 
       - name: Publish release
         env:
@@ -86,7 +86,7 @@ jobs:
             exit 0
           fi
           VERSION=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts | head -1)
-          gh release create "$TAG" out/qirtas.apk \
+          gh release create "$TAG" out/paperbat.apk \
             --title "Qirtas $VERSION" \
             --notes "بناء أندرويد كامل — محرك PDF يعمل بدون إنترنت."
 
