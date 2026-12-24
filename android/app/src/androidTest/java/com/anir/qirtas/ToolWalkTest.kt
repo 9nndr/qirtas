@@ -559,6 +559,9 @@ class ToolWalkTest {
         awaitDialog()
         clickText("Apply")
         rule.waitUntil(90_000) { Walk.count(dir, "png") >= before + pages }
+        // The export runs in the background, so the last image can still be landing when the count
+        // is reached; give the writer a moment before opening the newest file.
+        runCatching { rule.waitUntil(30_000) { Walk.newest(dir, "png")?.let { Walk.decodes(it) } == true } }
         val made = Walk.count(dir, "png") - before
         val first = Walk.newest(dir, "png") ?: return Outcome.fail("no images were written")
         return when {
@@ -869,24 +872,16 @@ class ToolWalkTest {
     private fun caseUnlock(): Outcome {
         val locked = protectedFile ?: return Outcome.fail("there was no protected file to unlock (protect failed)")
         closeEverything()
-        // The protected revision is already the open document; opening it again would only fail
-        // to render, since the app has no password to give it.
-        if (state.doc?.current?.absolutePath != locked.absolutePath) {
-            onUi {
-                state.doc = null
-                state.openPath(locked.absolutePath)
-                state.forgetPages()
-                state.screen = Screen.Studio
-            }
-            runCatching { awaitPage(30_000) }
-        }
+        // The tool works on a file, not on the open document: an encrypted file cannot be opened,
+        // so the reader never has it. Pick it, give the password, and the unlocked copy opens.
         openTool("unlock")
         awaitDialog()
+        if (!pickInto(locked, "Open file") { showsExact(locked.name) }) return Outcome.fail("the locked file never reached the unlock dialog")
         type(0, "qirtas1234")
-        val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return noRevision("unlocking produced no new revision")
-        val now = current()!!
+        val opened = runCatching { awaitPage(60_000); true }.getOrDefault(false)
+        if (!opened) return Outcome.fail("the unlocked copy did not open")
+        val now = current() ?: return Outcome.fail("no document is open after unlocking")
         val encrypted = runCatching { Engine.inspect(now).encrypted }.getOrDefault(true)
         val text = Walk.text(now)
         return when {
