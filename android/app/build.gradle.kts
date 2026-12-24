@@ -12,8 +12,8 @@ android {
         applicationId = "com.anir.qirtas"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (System.getenv("QIRTAS_VERSION_CODE") ?: "1").toIntOrNull() ?: 1
+        versionName = System.getenv("QIRTAS_VERSION_NAME") ?: "1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

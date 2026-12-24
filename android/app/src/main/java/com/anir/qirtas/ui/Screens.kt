@@ -455,18 +455,17 @@ fun SettingsScreen(state: AppState) {
                             updateState = state.t("update_checking")
                             updateUrl = null
                             scope.launch {
-                                val result = withContext(Dispatchers.IO) {
-                                    runCatching { Updater.latest() }
-                                }
+                                val release = withContext(Dispatchers.IO) { runCatching { Updater.latest() }.getOrNull() }
+                                val check = Updater.evaluate(Updater.installedCode(), Updater.currentVersion(), release)
                                 checkingUpdate = false
-                                val release = result.getOrNull()
-                                updateState = when {
-                                    result.isFailure || release == null -> state.t("update_failed")
-                                    Updater.isNewer(release.version, Updater.currentVersion()) -> {
-                                        updateUrl = release.apkUrl
-                                        "${state.t("update_available")}: ${release.version}"
+                                updateState = when (check) {
+                                    is Updater.Check.UpToDate ->
+                                        "${state.t("up_to_date")} (${check.current})"
+                                    is Updater.Check.Available -> {
+                                        updateUrl = check.url
+                                        "${state.t("update_available")}: ${check.version}"
                                     }
-                                    else -> state.t("up_to_date")
+                                    is Updater.Check.Failed -> state.t("update_failed")
                                 }
                             }
                         },

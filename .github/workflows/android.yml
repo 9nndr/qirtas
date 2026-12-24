@@ -59,6 +59,8 @@ jobs:
 
       - name: Assemble release APK
         env:
+          QIRTAS_VERSION_CODE: ${{ github.run_number }}
+          QIRTAS_VERSION_NAME: ${{ github.run_number }}
           QIRTAS_KEYSTORE: ${{ github.workspace }}/android/release.jks
           QIRTAS_STORE_PASSWORD: ${{ secrets.QIRTAS_STORE_PASSWORD }}
           QIRTAS_KEY_ALIAS: ${{ secrets.QIRTAS_KEY_ALIAS }}
@@ -85,10 +87,11 @@ jobs:
             echo "release $TAG already exists; not overwriting assets"
             exit 0
           fi
-          VERSION=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts | head -1)
           gh release create "$TAG" out/paperbat.apk \
-            --title "Qirtas $VERSION" \
-            --notes "بناء أندرويد كامل — محرك PDF يعمل بدون إنترنت."
+            --title "Paperbat $TAG" \
+            --notes "versionCode: ${{ github.run_number }}
+versionName: ${{ github.run_number }}
+Full Android build of Paperbat."
 
   emulator:
     runs-on: ubuntu-latest
