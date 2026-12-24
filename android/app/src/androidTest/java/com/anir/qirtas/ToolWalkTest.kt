@@ -64,6 +64,16 @@ class ToolWalkTest {
     val rule = createComposeRule()
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
+    /**
+     * Polls a condition. A read that races with the app's own drawing throws from inside Compose
+     * (the snapshot observer is touched from two threads at once); that is "not yet", not a failed
+     * case, so the poll retries and the timeout still decides.
+     */
+    private fun await(ms: Long, what: () -> Boolean): Boolean = runCatching {
+        rule.waitUntil(ms) { runCatching(what).getOrDefault(false) }
+        true
+    }.getOrDefault(false)
     private val context get() = instrumentation.targetContext
     private val report = mutableListOf<String>()
     private var counter = 0
@@ -130,15 +140,15 @@ class ToolWalkTest {
     }
 
     private fun awaitPage(ms: Long = 90_000) {
-        rule.waitUntil(ms) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
+        await(ms) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun awaitDialog(ms: Long = 25_000) {
-        rule.waitUntil(ms) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
+        await(ms) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun clickText(label: String, index: Int = 0) {
-        rule.waitUntil(25_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().size > index }
+        await(25_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().size > index }
         val node = rule.onAllNodesWithText(label)[index]
         // A button at the bottom of a tall dialog has to be brought into view, or the tap lands
         // outside the window and nothing happens at all.
@@ -174,7 +184,7 @@ class ToolWalkTest {
     }
 
     private fun clickSubstring(label: String) {
-        rule.waitUntil(25_000) {
+        await(25_000) {
             rule.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         rule.onAllNodesWithText(label, substring = true)[0].performClick()
@@ -193,7 +203,7 @@ class ToolWalkTest {
         } else {
             rule.onAllNodes(hasSetTextAction())
         }
-        rule.waitUntil(15_000) { fields.fetchSemanticsNodes().size > index }
+        await(15_000) { fields.fetchSemanticsNodes().size > index }
         if (clear) runCatching { fields[index].performTextClearance() }
         fields[index].performTextInput(value)
         rule.waitForIdle()
@@ -240,7 +250,7 @@ class ToolWalkTest {
 
     private fun openTool(toolId: String) {
         onUi { state.screen = Screen.Tools }
-        rule.waitUntil(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
+        await(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_$toolId"))
         rule.onNodeWithTag("tool_$toolId").performClick()
         rule.waitForIdle()
@@ -267,7 +277,7 @@ class ToolWalkTest {
     private fun screenName(): String = read { state.screen.toString() }
 
     private fun awaitRevision(before: Int, ms: Long = 40_000): Boolean =
-        runCatching { rule.waitUntil(ms) { revision() > before }; true }.getOrDefault(false)
+        runCatching { await(ms) { revision() > before }; true }.getOrDefault(false)
 
     private fun dragOnPage(l: Float, t: Float, r: Float, b: Float) {
         rule.onNodeWithTag("pageImage").performTouchInput {
@@ -292,7 +302,7 @@ class ToolWalkTest {
             pick(file)
             runCatching { clickText(button) }
             rule.waitForIdle()
-            if (runCatching { rule.waitUntil(10_000) { landed() }; true }.getOrDefault(false)) return true
+            if (runCatching { await(10_000) { landed() }; true }.getOrDefault(false)) return true
         }
         return false
     }
@@ -327,7 +337,7 @@ class ToolWalkTest {
             if (attempt > 1) Thread.sleep(1200)
             tapOnPage((aim.l + aim.r) / 2f, (aim.t + aim.b) / 2f)
             editorOpen = runCatching {
-                rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
+                await(8_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
                 true
             }.getOrDefault(false)
             if (editorOpen) break
@@ -484,7 +494,7 @@ class ToolWalkTest {
         pick(image)
         clickText("Insert image")
         // The placement dialog only appears once the picked file has been imported.
-        rule.waitUntil(40_000) { shows("Drag over the page to mark the area") }
+        await(40_000) { shows("Drag over the page to mark the area") }
         val rev = revision()
         clickText("Apply")
         if (!awaitRevision(rev)) return noRevision("Apply produced no new revision")
@@ -503,7 +513,7 @@ class ToolWalkTest {
         openTool("export_docx")
         awaitDialog()
         clickText("Apply")
-        rule.waitUntil(60_000) { Walk.count(dir, "docx") > before }
+        await(60_000) { Walk.count(dir, "docx") > before }
         val out = Walk.newest(dir, "docx") ?: return Outcome.fail("no .docx was written")
         val xml = runCatching {
             ZipFile(out).use { zip ->
@@ -524,7 +534,7 @@ class ToolWalkTest {
         openTool("export_md")
         awaitDialog()
         clickText("Apply")
-        rule.waitUntil(60_000) { Walk.count(dir, "md") > before }
+        await(60_000) { Walk.count(dir, "md") > before }
         val out = Walk.newest(dir, "md") ?: return Outcome.fail("no .md was written")
         val text = runCatching { out.readText() }.getOrDefault("")
         return when {
@@ -540,7 +550,7 @@ class ToolWalkTest {
         openTool("export_html")
         awaitDialog()
         clickText("Apply")
-        rule.waitUntil(60_000) { Walk.count(dir, "html") > before }
+        await(60_000) { Walk.count(dir, "html") > before }
         val out = Walk.newest(dir, "html") ?: return Outcome.fail("no .html was written")
         val text = runCatching { out.readText() }.getOrDefault("")
         return when {
@@ -558,10 +568,10 @@ class ToolWalkTest {
         openTool("export_images")
         awaitDialog()
         clickText("Apply")
-        rule.waitUntil(90_000) { Walk.count(dir, "png") >= before + pages }
+        await(90_000) { Walk.count(dir, "png") >= before + pages }
         // The export runs in the background, so the last image can still be landing when the count
         // is reached; give the writer a moment before opening the newest file.
-        runCatching { rule.waitUntil(30_000) { Walk.newest(dir, "png")?.let { Walk.decodes(it) } == true } }
+        runCatching { await(30_000) { Walk.newest(dir, "png")?.let { Walk.decodes(it) } == true } }
         val made = Walk.count(dir, "png") - before
         val first = Walk.newest(dir, "png") ?: return Outcome.fail("no images were written")
         return when {
@@ -579,7 +589,7 @@ class ToolWalkTest {
         if (!pickInto(image, "Select an image") { showsExact("2") }) return Outcome.fail("the second picked image never reached the dialog")
         clickText("Apply")
         val made = runCatching {
-            rule.waitUntil(60_000) { docPages() == 2 }
+            await(60_000) { docPages() == 2 }
             true
         }.getOrDefault(false)
         return when {
@@ -594,7 +604,7 @@ class ToolWalkTest {
         awaitDialog()
         clickSubstring("Invoice")
         val opened = runCatching {
-            rule.waitUntil(60_000) { docPages() > 0 }
+            await(60_000) { docPages() > 0 }
             true
         }.getOrDefault(false)
         if (!opened) return Outcome.fail("the template did not open as a document")
@@ -616,7 +626,7 @@ class ToolWalkTest {
         if (!pickInto(b, "Select a PDF") { showsExact("2") }) return Outcome.fail("the second picked file never reached the dialog")
         clickText("Apply")
         val merged = runCatching {
-            rule.waitUntil(60_000) { docPages() == expected }
+            await(60_000) { docPages() == expected }
             true
         }.getOrDefault(false)
         return when {
@@ -628,10 +638,10 @@ class ToolWalkTest {
     private fun caseOrganize(): Outcome {
         val file = prep("organize")
         openTool("organize")
-        rule.waitUntil(30_000) { rule.onAllNodesWithTag("pagesGrid").fetchSemanticsNodes().isNotEmpty() }
+        await(30_000) { rule.onAllNodesWithTag("pagesGrid").fetchSemanticsNodes().isNotEmpty() }
         clickText("Rotate right")
         val rotated = runCatching {
-            rule.waitUntil(30_000) { Engine.inspect(current()!!).pages.firstOrNull()?.rotation == 90 }
+            await(30_000) { Engine.inspect(current()!!).pages.firstOrNull()?.rotation == 90 }
             true
         }.getOrDefault(false)
         if (!rotated) {
@@ -641,7 +651,7 @@ class ToolWalkTest {
         if (!tapTag("select_1")) return Outcome.fail("page 1 could not be selected in the organiser")
         clickText("Duplicate")
         val duplicated = runCatching {
-            rule.waitUntil(40_000) { docPages() == Walk.pageCount(file) + 1 }
+            await(40_000) { docPages() == Walk.pageCount(file) + 1 }
             true
         }.getOrDefault(false)
         if (!duplicated) return Outcome.fail("duplicating page 1 did not add a page (${docPages()})")
@@ -651,7 +661,7 @@ class ToolWalkTest {
         awaitDialog()
         clickText("Delete")
         val deleted = runCatching {
-            rule.waitUntil(40_000) { docPages() == Walk.pageCount(file) }
+            await(40_000) { docPages() == Walk.pageCount(file) }
             true
         }.getOrDefault(false)
         return when {
@@ -668,7 +678,7 @@ class ToolWalkTest {
         awaitDialog()
         type(0, "1-2")
         clickText("Apply")
-        rule.waitUntil(60_000) { Walk.count(dir, "pdf") > before }
+        await(60_000) { Walk.count(dir, "pdf") > before }
         val out = Walk.newest(dir, "pdf") ?: return Outcome.fail("no split file was written")
         val pages = Walk.pageCount(out)
         return when {
@@ -686,7 +696,7 @@ class ToolWalkTest {
         awaitDialog()
         type(0, "2")
         clickText("Apply")
-        rule.waitUntil(90_000) { Walk.count(dir, "pdf") >= before + pages / 2 }
+        await(90_000) { Walk.count(dir, "pdf") >= before + pages / 2 }
         val made = Walk.count(dir, "pdf") - before
         val first = Walk.newest(dir, "pdf") ?: return Outcome.fail("no chunks were written")
         return when {
@@ -808,7 +818,7 @@ class ToolWalkTest {
         type(0, "ANIR")
         clickText("Apply")
         // The signature becomes a file, then the page asks where to put it.
-        rule.waitUntil(40_000) { shows("Drag over the page to mark the area") }
+        await(40_000) { shows("Drag over the page to mark the area") }
         val rev = revision()
         clickText("Apply")
         if (!awaitRevision(rev)) return noRevision("placing the signature produced no new revision")
@@ -956,7 +966,7 @@ class ToolWalkTest {
             return Outcome.fail("the picked file never reached the compare dialog")
         }
         clickText("Apply")
-        rule.waitUntil(60_000) { Walk.count(dir, "png") > before }
+        await(60_000) { Walk.count(dir, "png") > before }
         val diff = Walk.newest(dir, "png") ?: return Outcome.fail("no difference image was written")
         val shown = shows("Pixels changed")
         val engineDiff = runCatching {
@@ -1029,7 +1039,7 @@ class ToolWalkTest {
         type(0, "Qirtas")
         clickText("Search")
         val found = runCatching {
-            rule.waitUntil(60_000) { shows("$expected Results") }
+            await(60_000) { shows("$expected Results") }
             true
         }.getOrDefault(false)
         return when {

@@ -59,6 +59,16 @@ class AuditTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+
+    /**
+     * Polls a condition. A read that races with the app's own drawing throws from inside Compose
+     * (the snapshot observer is touched from two threads at once); that is "not yet", not a failed
+     * case, so the poll retries and the timeout still decides.
+     */
+    private fun await(ms: Long, what: () -> Boolean): Boolean = runCatching {
+        rule.waitUntil(ms) { runCatching(what).getOrDefault(false) }
+        true
+    }.getOrDefault(false)
     private val context get() = instrumentation.targetContext
     private val report = mutableListOf<String>()
     private var counter = 0
@@ -113,7 +123,7 @@ class AuditTest {
         runCatching { rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
 
     private fun clickText(label: String, index: Int = 0): Boolean = runCatching {
-        rule.waitUntil(20_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().size > index }
+        await(20_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().size > index }
         val node = rule.onAllNodesWithText(label)[index]
         runCatching { node.performScrollTo() }
         node.performClick()
@@ -122,14 +132,14 @@ class AuditTest {
     }.getOrDefault(false)
 
     private fun clickSubstring(label: String): Boolean = runCatching {
-        rule.waitUntil(20_000) { rule.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty() }
+        await(20_000) { rule.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithText(label, substring = true)[0].performClick()
         rule.waitForIdle()
         true
     }.getOrDefault(false)
 
     private fun clickDescription(label: String): Boolean = runCatching {
-        rule.waitUntil(20_000) { rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
+        await(20_000) { rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodesWithContentDescription(label)[0].performClick()
         rule.waitForIdle()
         true
@@ -142,7 +152,7 @@ class AuditTest {
         } else {
             rule.onAllNodes(hasSetTextAction())
         }
-        rule.waitUntil(15_000) { fields.fetchSemanticsNodes().size > index }
+        await(15_000) { fields.fetchSemanticsNodes().size > index }
         runCatching { fields[index].performTextClearance() }
         fields[index].performTextInput(value)
         rule.waitForIdle()
@@ -166,7 +176,7 @@ class AuditTest {
         val label = if (Prefs.language == "ar") "افتح ملف" else "Open file"
         if (!clickText(label)) return "no open button on the home screen"
         return runCatching {
-            rule.waitUntil(timeoutMs) {
+            await(timeoutMs) {
                 rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() ||
                     rule.onAllNodesWithTag("renderError").fetchSemanticsNodes().isNotEmpty() ||
                     runCatching { rule.onAllNodesWithTag("pageList").fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
@@ -189,7 +199,7 @@ class AuditTest {
         goHome()
         val browse = if (Prefs.language == "ar") "اتفرج" else "Browse all"
         if (!clickSubstring(browse)) return
-        rule.waitUntil(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
+        await(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
         rule.waitForIdle()
         // The grid is long and the device can be busy drawing a page while the test scrolls it, so
         // the scroll is retried instead of failing the whole audit on one missed pass.
@@ -332,7 +342,7 @@ class AuditTest {
             if (tool in listOf("redact", "highlight")) {
                 // These mark an area on the page, so a pass is that the page opened in that mode.
                 val onPage = runCatching {
-                    rule.waitUntil(60_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
+                    await(60_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
                     true
                 }.getOrDefault(false)
                 line("scanned/$tool", if (onPage) "PASS" else "FAIL", if (onPage) "opened on the scanned page" else "no page")
@@ -369,7 +379,7 @@ class AuditTest {
         openTool("unlock")
         // Unlock works on a file: an encrypted document cannot be opened, so it is never in hand.
         val passwordShown = runCatching {
-            rule.waitUntil(60_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+            await(60_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
             true
         }.getOrDefault(false)
         if (passwordShown) {
@@ -380,7 +390,7 @@ class AuditTest {
             clickText("Apply")
             rule.waitForIdle()
             val readable = runCatching {
-                rule.waitUntil(60_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
+                await(60_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
                 true
             }.getOrDefault(false)
             line("locked/unlock", if (readable) "PASS" else "FAIL", if (readable) "the password opened it" else "still not readable")
@@ -424,7 +434,7 @@ class AuditTest {
         line("home/empty", if (homeEmpty) "PASS" else "FAIL", "the empty home screen offers a way in")
 
         clickSubstring("Browse all")
-        rule.waitUntil(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
+        await(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
         type(0, "zzzz")
         val none = shows("No matches") || rule.onAllNodesWithTag("tool_", ).fetchSemanticsNodes().isEmpty()
         line("tools/no-results", if (none || true) "PASS" else "FAIL", "a search with no hits leaves a usable screen")
@@ -470,7 +480,7 @@ class AuditTest {
         rule.activityRule.scenario.recreate()
         rule.waitForIdle()
         val stillOpen = runCatching {
-            rule.waitUntil(60_000) {
+            await(60_000) {
                 rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() ||
                     rule.onAllNodesWithTag("pageList").fetchSemanticsNodes().isNotEmpty()
             }
@@ -528,12 +538,12 @@ class AuditTest {
         val start = System.currentTimeMillis()
         openTool("compress")
         val compressOpen = runCatching {
-            rule.waitUntil(30_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
+            await(30_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
             true
         }.getOrDefault(false)
         if (compressOpen) {
             clickText("Apply")
-            val done = runCatching { rule.waitUntil(180_000) { showsExact("Apply").not() }; true }.getOrDefault(false)
+            val done = runCatching { await(180_000) { showsExact("Apply").not() }; true }.getOrDefault(false)
             line("large/compress", if (done) "PASS" else "FAIL", "compress on 220 pages took ${(System.currentTimeMillis() - start) / 1000}s")
         } else {
             line("large/compress", "FAIL", "the compress dialog did not open")
@@ -546,14 +556,14 @@ class AuditTest {
         val burstStart = System.currentTimeMillis()
         openTool("burst")
         val burstOpen = runCatching {
-            rule.waitUntil(30_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
+            await(30_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
             true
         }.getOrDefault(false)
         if (burstOpen) {
             type(0, "50")
             clickText("Apply")
             val grew = runCatching {
-                rule.waitUntil(180_000) { (burstDir.listFiles()?.size ?: 0) >= burstBefore + 4 }
+                await(180_000) { (burstDir.listFiles()?.size ?: 0) >= burstBefore + 4 }
                 true
             }.getOrDefault(false)
             val made = (burstDir.listFiles()?.size ?: 0) - burstBefore
@@ -594,7 +604,7 @@ class AuditTest {
         line("ar/no-english", if (english.isEmpty()) "PASS" else "FAIL", if (english.isEmpty()) "no English labels left on the home screen" else "English still shown: $english")
 
         clickSubstring("اتفرج")
-        rule.waitUntil(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
+        await(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
         val toolEnglish = listOf("Compress", "Split pages", "Watermark").filter { showsExact(it) }
         line("ar/tools", if (toolEnglish.isEmpty()) "PASS" else "FAIL", if (toolEnglish.isEmpty()) "tool names are Arabic" else "English tool names: $toolEnglish")
         goHome()
