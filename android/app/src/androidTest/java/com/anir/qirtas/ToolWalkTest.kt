@@ -149,6 +149,10 @@ class ToolWalkTest {
         }
 
         val before = state.doc?.revision ?: return "FAIL no document"
+        // The exports write a new file instead of editing the document, so they are judged by
+        // whether a file appeared, not by a revision change.
+        val exportDir = com.anir.qirtas.data.Files.cacheDir(context, "exports")
+        val filesBefore = exportDir.listFiles()?.size ?: 0
         fillInput(toolId)
 
         val applies = rule.onAllNodesWithText("Apply").fetchSemanticsNodes()
@@ -158,8 +162,11 @@ class ToolWalkTest {
         }
         rule.onAllNodesWithText("Apply")[0].performClick()
 
+        fun produced(): Boolean =
+            (state.doc?.revision ?: 0) > before || (exportDir.listFiles()?.size ?: 0) > filesBefore
+
         var changed = runCatching {
-            rule.waitUntil(20_000) { (state.doc?.revision ?: 0) > before }
+            rule.waitUntil(20_000) { produced() }
             true
         }.getOrDefault(false)
 
@@ -168,7 +175,7 @@ class ToolWalkTest {
             fillInput(toolId)
             runCatching { rule.onAllNodesWithText("Apply")[0].performClick() }
             changed = runCatching {
-                rule.waitUntil(30_000) { (state.doc?.revision ?: 0) > before }
+                rule.waitUntil(30_000) { produced() }
                 true
             }.getOrDefault(false)
         }
