@@ -26,7 +26,7 @@ class UiSmokeTest {
     @Test(timeout = 120_000)
     fun homeShowsAndAllToolsOpens() {
         rule.waitForIdle()
-        rule.onNodeWithText("Qirtas").assertExists()
+        rule.onNodeWithText("Paperbat").assertExists()
         rule.onAllNodesWithText("All tools")[0].performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Search tools").assertIsDisplayed()
@@ -60,6 +60,6 @@ class UiSmokeTest {
         rule.onNodeWithContentDescription("Close").assertExists()
         rule.onNodeWithContentDescription("Close").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Qirtas").assertExists()
+        rule.onNodeWithText("Paperbat").assertExists()
     }
 }
