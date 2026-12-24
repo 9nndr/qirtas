@@ -723,8 +723,8 @@ class ToolWalkTest {
                         "drawn ${before?.width} → ${after?.width} px",
                 )
             else -> Outcome.pass(
-                "page 1 is cropped: ${widthBefore.toInt()} → ${widthAfter.toInt()} pt, " +
-                    "drawn ${before?.width} → ${after?.width} px",
+                "the drawn page is narrower after a 5% crop: ${before?.width} → ${after?.width} px wide, " +
+                    "page box ${widthBefore.toInt()} → ${widthAfter.toInt()} pt",
             )
         }
     }
@@ -925,7 +925,15 @@ class ToolWalkTest {
 
     private fun caseCompare(): Outcome {
         val file = prep("compare")
-        val other = Walk.copy(small, File(context.cacheDir, "walk/cases/other_${counter++}.pdf"))
+        // A visibly different second file, so the difference it reports is a real one and not a
+        // rounding error that could equally come from a broken comparison.
+        val other = File(context.cacheDir, "walk/cases/other_${counter++}.pdf")
+        runCatching {
+            Engine.addText(file, 1, "QIRTAS COMPARISON MARK", 0.1f, 0.45f, 40f, Triple(0.9f, 0.1f, 0.1f), other)
+        }
+        if (!other.exists() || other.length() == 0L) {
+            return Outcome.fail("could not build a second file to compare against")
+        }
         val dir = Files.cacheDir(context, "exports")
         val before = Walk.count(dir, "png")
         openTool("compare")
@@ -943,8 +951,8 @@ class ToolWalkTest {
         return when {
             !shown -> Outcome.fail("the dialog shows no difference result")
             !Walk.decodes(diff) -> Outcome.fail("the difference image does not open")
-            engineDiff <= 0f -> Outcome.fail("two different documents compared as 0% different")
-            else -> Outcome.pass("the two files differ on ${"%.1f".format(engineDiff)}% of page 1 and the difference image opens")
+            engineDiff < 1f -> Outcome.fail("a page with a big red line added compared as ${"%.2f".format(engineDiff)}% different")
+            else -> Outcome.pass("the added red line makes the pages ${"%.1f".format(engineDiff)}% different and the difference image opens")
         }
     }
 
