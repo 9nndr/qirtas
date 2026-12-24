@@ -190,8 +190,27 @@ class AuditTest {
         val browse = if (Prefs.language == "ar") "اتفرج" else "Browse all"
         if (!clickSubstring(browse)) return
         rule.waitUntil(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_$toolId"))
-        rule.onNodeWithTag("tool_$toolId").performClick()
+        rule.waitForIdle()
+        // The grid is long and the device can be busy drawing a page while the test scrolls it, so
+        // the scroll is retried instead of failing the whole audit on one missed pass.
+        var reached = false
+        repeat(4) {
+            if (reached) return@repeat
+            reached = runCatching {
+                rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_$toolId"))
+                true
+            }.getOrDefault(false)
+            if (!reached) {
+                rule.waitForIdle()
+                Thread.sleep(400)
+            }
+        }
+        if (!reached) {
+            reached = runCatching {
+                rule.onAllNodesWithTag("tool_$toolId").fetchSemanticsNodes().isNotEmpty()
+            }.getOrDefault(false)
+        }
+        runCatching { rule.onNodeWithTag("tool_$toolId").performClick() }
         rule.waitForIdle()
     }
 

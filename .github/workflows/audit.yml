@@ -91,11 +91,7 @@ jobs:
             # run-as comes back empty on these images, so the audit reports are cut out of the log,
             # where the test prints them itself. Each one starts with its file name and ends with
             # its problem count.
-            for n in documents screens lifecycle memory arabic; do
-              awk -v s="audit-$n.txt" 'index($0,s){p=1} p{print} p&&/problems [0-9]+/{p=0}' logcat.txt \
-                | sed -E 's/^[A-Z]\/System\.out\( *[0-9]+\): //' > "walk-files/audit-$n.txt"
-            done
-            wc -l walk-files/audit-*.txt || true
+            for n in documents screens lifecycle memory arabic; do awk -v s="audit-$n.txt" 'index($0,s){p=1} p{print} p&&/problems [0-9]+/{p=0}' logcat.txt | sed -E 's/^[A-Z]\/System\.out\( *[0-9]+\): //' > "walk-files/audit-$n.txt"; done; ls -l walk-files || true
 
       - name: Fail when the audit found a problem
         if: always()
