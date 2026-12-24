@@ -173,8 +173,11 @@ class ToolWalkTest {
             }.getOrDefault(false)
         }
 
+        // Back to the viewer: the result has to survive going there, which is what he does.
+        closeDialog()
+        state.screen = Screen.Studio
         val stillDrawn = runCatching {
-            rule.waitUntil(30_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(40_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
             true
         }.getOrDefault(false)
 
