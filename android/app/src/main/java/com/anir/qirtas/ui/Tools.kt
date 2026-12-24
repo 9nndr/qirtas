@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.anir.qirtas.data.Files
@@ -516,9 +517,65 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
 
         "compare" -> CompareTool(state, onClose)
         "images_to_pdf" -> ImagesToPdfTool(state, onClose)
-        else -> {
-            ToolDialog(state.t(Catalog.byId(toolId)?.titleKey ?: toolId), onClose) {
-                Text(state.t("tool_hint"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+        else -> StartOnDocumentTool(state, Catalog.byId(toolId)?.titleKey ?: toolId, toolId, onClose)
+    }
+}
+
+/**
+ * A tool that needs a document always has a way forward: open the one that is already open, or
+ * pick a file, or continue a recent one. No dialog that can only be closed.
+ */
+@Composable
+private fun StartOnDocumentTool(state: AppState, titleKey: String, toolId: String, onClose: () -> Unit) {
+    val palette = LocalPalette.current
+    val ready: () -> Unit = {
+        val mode = Catalog.modeFor(toolId)
+        if (mode != null) state.pendingMode = mode
+        state.screen = Screen.Studio
+        onClose()
+    }
+    val picker = rememberFilePicker(state) { file ->
+        state.openNew(file, com.anir.qirtas.data.Files.displayName(file))
+        ready()
+    }
+
+    ToolDialog(state.t(titleKey), onClose) {
+        if (state.doc != null) {
+            Text(
+                text = state.t("tool_hint"),
+                color = palette.muted,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(Space.md))
+            PrimaryButton(state.t("open_document"), modifier = Modifier.fillMaxWidth()) { ready() }
+        } else {
+            Text(
+                text = state.t("pick_to_start"),
+                color = palette.muted,
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            )
+            Spacer(Modifier.height(Space.md))
+            PrimaryButton(state.t("open_file"), modifier = Modifier.fillMaxWidth().testTag("toolOpenFile")) {
+                picker()
+            }
+            val choices = state.recents.filter { File(it.path).exists() }.take(3)
+            if (choices.isNotEmpty()) {
+                Spacer(Modifier.height(Space.md))
+                Text(state.t("use_recent"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                choices.forEachIndexed { index, entry ->
+                    Spacer(Modifier.height(Space.xs))
+                    GroupCard {
+                        SettingRow(
+                            title = entry.name,
+                            subtitle = "${state.t("page")} ${entry.page}",
+                            onClick = {
+                                state.openPath(entry.path)
+                                ready()
+                            },
+                            modifier = Modifier.testTag("toolRecent_$index"),
+                        ) { Chevron() }
+                    }
+                }
             }
         }
     }

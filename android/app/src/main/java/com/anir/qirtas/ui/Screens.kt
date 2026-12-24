@@ -365,10 +365,32 @@ fun AllToolsScreen(state: AppState, onTool: (String) -> Unit) {
                 style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
             )
         }
+        state.doc?.let { open ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Space.md, vertical = Space.xxs)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.card)
+                    .padding(horizontal = Space.sm, vertical = Space.xs)
+                    .testTag("activeDocument"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Description, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(Space.xs))
+                Text(
+                    text = "${state.t("active_document")} ${open.displayName} · ${state.t("page")} ${state.page}",
+                    color = palette.muted,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Space.md)
+                .padding(horizontal = Space.md, vertical = Space.xs)
                 .height(44.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(palette.card)

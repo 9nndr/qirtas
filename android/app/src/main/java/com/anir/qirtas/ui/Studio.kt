@@ -39,6 +39,8 @@ import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Highlight
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewStream
@@ -130,6 +132,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     var panY by rememberSaveable { mutableStateOf(0f) }
     var fitPage by rememberSaveable { mutableStateOf(false) }
     var zoomMenu by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
     var scrollMode by remember { mutableStateOf(Prefs.scrollMode) }
     var rendering by remember { mutableStateOf(true) }
     var renderScale by remember { mutableStateOf(2f) }
@@ -202,20 +205,12 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
             title = doc.displayName,
             onBack = { state.screen = Screen.Home },
         ) {
+            // The tools live one tap away, in the bar, not behind an overflow.
             IconButton(
-                onClick = {
-                    scrollMode = !scrollMode
-                    Prefs.scrollMode = scrollMode
-                    panX = 0f
-                    panY = 0f
-                },
-                modifier = Modifier.testTag("viewMode"),
+                onClick = { state.screen = Screen.Tools },
+                modifier = Modifier.testTag("toolsButton"),
             ) {
-                Icon(
-                    if (scrollMode) Icons.Rounded.ViewAgenda else Icons.Rounded.ViewStream,
-                    contentDescription = if (scrollMode) state.t("paged_mode") else state.t("scroll_mode"),
-                    tint = palette.text,
-                )
+                Icon(Icons.Rounded.Apps, contentDescription = state.t("all_tools"), tint = palette.accent)
             }
             IconButton(onClick = { doc.undo() }, enabled = doc.canUndo) {
                 Icon(Icons.Rounded.Undo, contentDescription = state.t("undo"), tint = if (doc.canUndo) palette.text else palette.muted)
@@ -229,11 +224,31 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
             ) {
                 Icon(Icons.Rounded.Numbers, contentDescription = state.t("jump_page"), tint = palette.text)
             }
-            IconButton(onClick = { saveCopy() }) {
-                Icon(Icons.Rounded.Save, contentDescription = state.t("save_as"), tint = palette.text)
-            }
-            IconButton(onClick = { Files.share(context, doc.current, "application/pdf") }) {
-                Icon(Icons.Rounded.Share, contentDescription = state.t("share"), tint = palette.text)
+            Box {
+                IconButton(onClick = { moreOpen = true }, modifier = Modifier.testTag("moreButton")) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = state.t("more"), tint = palette.text)
+                }
+                DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(state.t("view_mode")) },
+                        modifier = Modifier.testTag("viewMode"),
+                        onClick = {
+                            scrollMode = !scrollMode
+                            Prefs.scrollMode = scrollMode
+                            panX = 0f
+                            panY = 0f
+                            moreOpen = false
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(state.t("save_as")) },
+                        onClick = { moreOpen = false; saveCopy() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(state.t("share")) },
+                        onClick = { moreOpen = false; Files.share(context, doc.current, "application/pdf") },
+                    )
+                }
             }
         }
 

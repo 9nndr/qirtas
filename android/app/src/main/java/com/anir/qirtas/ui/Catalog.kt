@@ -71,4 +71,19 @@ object Catalog {
     )
 
     fun byId(id: String): Tool? = tools.firstOrNull { it.id == id }
+
+    /** Tools that work by tapping or dragging on the page, and the viewer mode they need. */
+    val placement: Map<String, String> = mapOf(
+        "add_text" to "add_text",
+        "comment" to "note",
+        "highlight" to "region",
+        "redact" to "region",
+        "stamp" to "region",
+        "sign" to "region",
+        "insert_image" to "region",
+        "draw" to "draw",
+        "edit" to "text",
+    )
+
+    fun modeFor(id: String): String? = placement[id]
 }

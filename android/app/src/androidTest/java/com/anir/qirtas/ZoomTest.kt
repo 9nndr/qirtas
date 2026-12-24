@@ -124,6 +124,8 @@ class ZoomTest {
         rule.waitForIdle()
         rule.onNodeWithTag("pageCounter").assertTextEquals("Page 7 of 30")
 
+        rule.onNodeWithTag("moreButton").performClick()
+        rule.waitForIdle()
         rule.onNodeWithTag("viewMode").performClick()
         rule.waitForIdle()
         settle()
@@ -131,6 +133,8 @@ class ZoomTest {
         rule.onNodeWithTag("pageCounter").assertTextEquals("Page 7 of 30")
 
         // Back to continuous: still on page 7.
+        rule.onNodeWithTag("moreButton").performClick()
+        rule.waitForIdle()
         rule.onNodeWithTag("viewMode").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("pageCounter").assertTextEquals("Page 7 of 30")

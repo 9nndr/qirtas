@@ -91,17 +91,6 @@ internal fun Root(state: AppState) {
             state.openNew(file, Files.displayName(file))
         }
 
-        val placement = mapOf(
-            "add_text" to "add_text",
-            "comment" to "note",
-            "highlight" to "region",
-            "redact" to "region",
-            "stamp" to "region",
-            "sign" to "region",
-            "insert_image" to "region",
-            "draw" to "draw",
-            "edit" to "text",
-        )
         androidx.activity.compose.BackHandler(enabled = activeTool != null || state.screen != Screen.Home) {
             when {
                 activeTool != null -> activeTool = null
@@ -111,13 +100,12 @@ internal fun Root(state: AppState) {
         }
 
         val openTool: (String) -> Unit = { id ->
-            val mode = placement[id]
+            val mode = com.anir.qirtas.ui.Catalog.modeFor(id)
             if (mode != null && state.doc != null) {
                 state.pendingMode = mode
                 state.screen = Screen.Studio
-            } else if (mode != null) {
-                state.error = state.t("no_document")
             } else {
+                // No document yet: the tool's dialog offers to open one, then carries on.
                 activeTool = id
             }
         }

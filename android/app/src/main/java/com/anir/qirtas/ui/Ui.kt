@@ -64,8 +64,8 @@ fun AppBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(palette.bg)
-            .height(52.dp)
-            .padding(horizontal = Space.sm),
+            .height(56.dp)
+            .padding(horizontal = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -378,11 +378,12 @@ fun SettingRow(
     title: String,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
 ) {
     val palette = LocalPalette.current
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
             .padding(horizontal = Space.lg, vertical = Space.md),

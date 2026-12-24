@@ -43,13 +43,15 @@ class UiSmokeTest {
     }
 
     @Test(timeout = 120_000)
-    fun openingAToolWithNoDocumentExplainsItself() {
+    fun openingAToolWithNoDocumentOffersToOpenOne() {
         rule.waitForIdle()
         rule.onNodeWithText("Browse all 34 PDF tools").performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("tool_edit").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Search tools").assertIsDisplayed()
+        // The dialog must offer a way forward, not just a close button.
+        rule.onNodeWithTag("toolOpenFile").assertIsDisplayed()
+        rule.onNodeWithText("Open file", substring = true).assertExists()
     }
 
     @Test(timeout = 120_000)
