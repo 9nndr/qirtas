@@ -35,6 +35,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.StickyNote2
+import androidx.compose.material.icons.rounded.MergeType
+import androidx.compose.material.icons.rounded.InsertPageBreak
+import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.DynamicFeed
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.CheckBox
+import androidx.compose.material.icons.rounded.BrandingWatermark
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Approval
 import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Assignment
 import androidx.compose.material.icons.rounded.Bookmark
@@ -94,38 +106,40 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 fun iconFor(tool: String): ImageVector = when (tool) {
+    // One family for every tool: Material Rounded, filled, drawn at the same optical size in the
+    // tile, and one icon per meaning so no two tools look alike.
     "edit" -> Icons.Rounded.Edit
     "add_text" -> Icons.Rounded.NoteAdd
-    "comment" -> Icons.Rounded.Article
+    "comment" -> Icons.Rounded.StickyNote2
     "highlight" -> Icons.Rounded.Highlight
     "draw" -> Icons.Rounded.Draw
-    "stamp" -> Icons.Rounded.Star
-    "watermark" -> Icons.Rounded.Star
+    "stamp" -> Icons.Rounded.Approval
+    "watermark" -> Icons.Rounded.BrandingWatermark
     "insert_image" -> Icons.Rounded.Image
     "export_docx" -> Icons.Rounded.Description
     "export_md" -> Icons.Rounded.TextSnippet
     "export_html" -> Icons.Rounded.Code
     "export_images" -> Icons.Rounded.PhotoLibrary
     "images_to_pdf" -> Icons.Rounded.PictureAsPdf
-    "create_template" -> Icons.Rounded.Article
-    "combine" -> Icons.Rounded.CallSplit
+    "create_template" -> Icons.Rounded.Assignment
+    "combine" -> Icons.Rounded.MergeType
     "organize" -> Icons.Rounded.GridView
     "split" -> Icons.Rounded.CallSplit
-    "burst" -> Icons.Rounded.CallSplit
+    "burst" -> Icons.Rounded.DynamicFeed
     "compress" -> Icons.Rounded.Compress
     "crop" -> Icons.Rounded.Crop
-    "insert_blank" -> Icons.Rounded.NoteAdd
+    "insert_blank" -> Icons.Rounded.InsertPageBreak
     "bates" -> Icons.Rounded.FormatListNumbered
-    "sign" -> Icons.Rounded.Draw
-    "forms" -> Icons.Rounded.Assignment
+    "sign" -> Icons.Rounded.Gesture
+    "forms" -> Icons.Rounded.CheckBox
     "protect" -> Icons.Rounded.Lock
     "unlock" -> Icons.Rounded.LockOpen
-    "redact" -> Icons.Rounded.VisibilityOff
-    "sanitize" -> Icons.Rounded.DeleteSweep
+    "redact" -> Icons.Rounded.Block
+    "sanitize" -> Icons.Rounded.CleaningServices
     "compare" -> Icons.Rounded.Compare
-    "preflight" -> Icons.Rounded.CheckCircle
+    "preflight" -> Icons.Rounded.FactCheck
     "bookmarks" -> Icons.Rounded.Bookmark
-    "text" -> Icons.Rounded.TextSnippet
+    "text" -> Icons.Rounded.TextFields
     "spaces" -> Icons.Rounded.Folder
     "summary" -> Icons.Rounded.Summarize
     else -> Icons.Rounded.Description
