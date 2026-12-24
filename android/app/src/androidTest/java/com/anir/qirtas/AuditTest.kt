@@ -527,7 +527,11 @@ class AuditTest {
         // Compress and split the big file: the two heaviest operations.
         val start = System.currentTimeMillis()
         openTool("compress")
-        if (rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty()) {
+        val compressOpen = runCatching {
+            rule.waitUntil(30_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
+            true
+        }.getOrDefault(false)
+        if (compressOpen) {
             clickText("Apply")
             val done = runCatching { rule.waitUntil(180_000) { showsExact("Apply").not() }; true }.getOrDefault(false)
             line("large/compress", if (done) "PASS" else "FAIL", "compress on 220 pages took ${(System.currentTimeMillis() - start) / 1000}s")
@@ -541,7 +545,10 @@ class AuditTest {
         val burstBefore = burstDir.listFiles()?.size ?: 0
         val burstStart = System.currentTimeMillis()
         openTool("burst")
-        val burstOpen = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty()
+        val burstOpen = runCatching {
+            rule.waitUntil(30_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
+            true
+        }.getOrDefault(false)
         if (burstOpen) {
             type(0, "50")
             clickText("Apply")

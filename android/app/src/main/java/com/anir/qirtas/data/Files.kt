@@ -65,7 +65,10 @@ object Files {
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, file.name))
+        // A tool can be reached from a context that is not the activity (the app's own context in
+        // a background job), and a chooser started from one of those needs its own task.
+        val chooser = Intent.createChooser(intent, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(chooser) }
     }
 
     fun open(context: Context, file: File, mime: String) {

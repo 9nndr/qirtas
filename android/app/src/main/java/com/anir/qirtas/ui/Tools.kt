@@ -766,7 +766,14 @@ private class HeavyRunner(private val state: AppState) {
         state.work.launch {
             val failure = withContext(Dispatchers.IO) { runCatching(work).exceptionOrNull() }
             state.busy = false
-            if (failure != null) state.error = failure.message ?: failure.toString() else then()
+            if (failure != null) {
+                state.error = failure.message ?: failure.toString()
+            } else {
+                // The follow-up runs on the main thread: a share sheet that fails must show a
+                // message, not take the app down.
+                val followUp = runCatching { then() }.exceptionOrNull()
+                if (followUp != null) state.error = followUp.message ?: followUp.toString()
+            }
         }
     }
 }
