@@ -36,6 +36,12 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
+            // The published download carries only the 64-bit ARM libraries his phone uses, which
+            // roughly halves the file. The debug build keeps every ABI for the emulator.
+            ndk {
+                abiFilters.clear()
+                abiFilters += listOf("arm64-v8a")
+            }
             if (file(keystorePath).exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
