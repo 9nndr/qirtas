@@ -80,21 +80,31 @@ class ToolWalkTest {
         return state
     }
 
+    /** Leaves whatever a tool opened: a dialog, a picker, or a screen. */
     private fun closeDialog() {
-        val closes = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes()
-        if (closes.isNotEmpty()) {
-            rule.onAllNodesWithContentDescription("Close")[0].performClick()
+        repeat(2) {
+            val closes = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes()
+            if (closes.isEmpty()) return@repeat
+            runCatching { rule.onAllNodesWithContentDescription("Close")[0].performClick() }
             rule.mainClock.advanceTimeBy(300)
         }
+        runCatching {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        }
+        rule.mainClock.advanceTimeBy(300)
     }
 
+    /** Types the sample into every text field the dialog shows, so no dialog is left unfilled. */
     private fun fillInput(toolId: String) {
         val sample = sampleInput(toolId) ?: return
-        val fields = rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
-        if (fields.isEmpty()) return
-        runCatching {
-            rule.onAllNodes(hasSetTextAction())[0].performTextInput(sample)
-            rule.mainClock.advanceTimeBy(200)
+        repeat(3) { attempt ->
+            val fields = rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+            if (fields.isEmpty() || attempt >= fields.size) return
+            runCatching {
+                rule.onAllNodes(hasSetTextAction())[attempt].performTextInput(sample)
+                rule.mainClock.advanceTimeBy(250)
+            }
         }
     }
 
@@ -141,10 +151,20 @@ class ToolWalkTest {
         }
         rule.onAllNodesWithText("Apply")[0].performClick()
 
-        val changed = runCatching {
-            rule.waitUntil(60_000) { (state.doc?.revision ?: 0) > before }
+        var changed = runCatching {
+            rule.waitUntil(20_000) { (state.doc?.revision ?: 0) > before }
             true
         }.getOrDefault(false)
+
+        if (!changed) {
+            // A dialog that needs input may not have taken it on the first pass; try once more.
+            fillInput(toolId)
+            runCatching { rule.onAllNodesWithText("Apply")[0].performClick() }
+            changed = runCatching {
+                rule.waitUntil(30_000) { (state.doc?.revision ?: 0) > before }
+                true
+            }.getOrDefault(false)
+        }
 
         val stillDrawn = runCatching {
             rule.waitUntil(30_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
