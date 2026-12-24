@@ -1,6 +1,7 @@
 package com.anir.qirtas
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -19,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** The tools are one tap from an open document, and they run on it. */
+/** With a real document open: the tools work on it, and going back returns to it. */
 @RunWith(AndroidJUnit4::class)
 class ToolsEntryTest {
 
@@ -51,20 +52,44 @@ class ToolsEntryTest {
 
     @Test(timeout = 180_000)
     fun theToolbarOpensTheToolListScopedToTheOpenDocument() {
-        val state = open()
+        open()
         rule.onNodeWithTag("toolsButton").assertIsDisplayed()
         rule.onNodeWithTag("toolsButton").performClick()
         rule.waitForIdle()
-        // The list says which document it is working on.
         rule.onNodeWithTag("activeDocument").assertIsDisplayed()
         rule.onNodeWithText("manual.pdf", substring = true).assertExists()
-        // And a tool from here runs on that document rather than asking for one.
+    }
+
+    @Test(timeout = 180_000)
+    fun aToolOpensStraightOnTheOpenDocumentWithoutAPrompt() {
+        open()
+        rule.onNodeWithTag("toolsButton").performClick()
+        rule.waitForIdle()
         rule.onNodeWithTag("tool_edit").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Open the document", substring = true).assertExists()
+
+        // No asking for a document: he is already in the viewer with the text mode armed.
         rule.onNodeWithTag("toolOpenFile").assertDoesNotExist()
-        rule.onNodeWithText("Open the document", substring = true).performClick()
+        rule.onNodeWithText("Open the document", substring = true).assertDoesNotExist()
+        rule.onNodeWithTag("pageCounter").assertIsDisplayed()
+        rule.onNodeWithTag("pageCounter").assertTextEquals("Page 1 of 8")
+    }
+
+    @Test(timeout = 180_000)
+    fun backFromTheToolListReturnsToTheDocumentAtTheSamePage() {
+        val state = open()
+        state.page = 5
         rule.waitForIdle()
-        rule.onNodeWithTag("pageCounter").assertExists()
+        rule.onNodeWithTag("pageCounter").assertTextEquals("Page 5 of 8")
+
+        rule.onNodeWithTag("toolsButton").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("activeDocument").assertIsDisplayed()
+
+        rule.onNodeWithTag("backButton").performClick()
+        rule.waitForIdle()
+        rule.waitUntil(20_000) { rule.onAllNodesWithTag("rendering").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithTag("pageCounter").assertTextEquals("Page 5 of 8")
+        rule.onNodeWithText("manual.pdf", substring = true).assertExists()
     }
 }

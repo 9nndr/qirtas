@@ -207,7 +207,10 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
         ) {
             // The tools live one tap away, in the bar, not behind an overflow.
             IconButton(
-                onClick = { state.screen = Screen.Tools },
+                onClick = {
+                    state.origin = Screen.Studio
+                    state.screen = Screen.Tools
+                },
                 modifier = Modifier.testTag("toolsButton"),
             ) {
                 Icon(Icons.Rounded.Apps, contentDescription = state.t("all_tools"), tint = palette.accent)

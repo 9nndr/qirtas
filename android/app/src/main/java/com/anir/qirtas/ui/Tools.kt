@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -515,6 +516,37 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
             }
         }
 
+        "export_docx", "export_md", "export_html" -> {
+            ToolDialog(state.t(Catalog.byId(toolId)?.titleKey ?: toolId), onClose) {
+                Text(
+                    text = state.t("export_hint"),
+                    color = palette.muted,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(Space.md))
+                PrimaryButton(state.t("apply"), enabled = doc != null, modifier = Modifier.fillMaxWidth().testTag("exportApply")) {
+                    if (doc == null) return@PrimaryButton
+                    state.run {
+                        val ext = when (toolId) {
+                            "export_docx" -> "docx"
+                            "export_md" -> "md"
+                            else -> "html"
+                        }
+                        val out = File(Files.cacheDir(state.context, "exports"), "export_${System.currentTimeMillis()}.$ext")
+                        out.parentFile?.mkdirs()
+                        val count = when (toolId) {
+                            "export_docx" -> Engine.exportDocx(doc.current, out)
+                            "export_md" -> Engine.exportMarkdown(doc.current, out)
+                            else -> Engine.exportHtml(doc.current, out)
+                        }
+                        state.done("${state.t("saved_to")} ${out.name} ($count)")
+                        Files.share(state.context, out, Files.mimeFor(out))
+                    }
+                    onClose()
+                }
+            }
+        }
+
         "compare" -> CompareTool(state, onClose)
         "images_to_pdf" -> ImagesToPdfTool(state, onClose)
         else -> StartOnDocumentTool(state, Catalog.byId(toolId)?.titleKey ?: toolId, toolId, onClose)
@@ -530,9 +562,23 @@ private fun StartOnDocumentTool(state: AppState, titleKey: String, toolId: Strin
     val palette = LocalPalette.current
     val ready: () -> Unit = {
         val mode = Catalog.modeFor(toolId)
-        if (mode != null) state.pendingMode = mode
-        state.screen = Screen.Studio
+        if (mode != null) {
+            state.pendingMode = mode
+            state.screen = Screen.Studio
+        } else {
+            when (toolId) {
+                "organize" -> state.screen = Screen.Organize
+                "spaces" -> state.screen = Screen.Spaces
+                else -> state.screen = Screen.Studio
+            }
+        }
         onClose()
+    }
+
+    // A document is already open: go straight there, with no prompt in between.
+    if (state.doc != null) {
+        LaunchedEffect(toolId) { ready() }
+        return
     }
     val picker = rememberFilePicker(state) { file ->
         state.openNew(file, com.anir.qirtas.data.Files.displayName(file))
@@ -540,15 +586,7 @@ private fun StartOnDocumentTool(state: AppState, titleKey: String, toolId: Strin
     }
 
     ToolDialog(state.t(titleKey), onClose) {
-        if (state.doc != null) {
-            Text(
-                text = state.t("tool_hint"),
-                color = palette.muted,
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.height(Space.md))
-            PrimaryButton(state.t("open_document"), modifier = Modifier.fillMaxWidth()) { ready() }
-        } else {
+        run {
             Text(
                 text = state.t("pick_to_start"),
                 color = palette.muted,

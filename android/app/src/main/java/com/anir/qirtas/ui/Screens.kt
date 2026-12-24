@@ -238,7 +238,10 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
             GroupCard {
                 SettingRow(
                     title = state.t("browse_all"),
-                    onClick = { state.screen = Screen.Tools },
+                    onClick = {
+                        state.origin = Screen.Home
+                        state.screen = Screen.Tools
+                    },
                 ) { Chevron() }
             }
         }
@@ -358,7 +361,7 @@ fun AllToolsScreen(state: AppState, onTool: (String) -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
-        AppBar(title = state.t("all_tools"), onBack = { state.screen = Screen.Home }) {
+        AppBar(title = state.t("all_tools"), onBack = { state.screen = state.origin }) {
             Text(
                 text = Catalog.tools.size.toString(),
                 color = palette.muted,

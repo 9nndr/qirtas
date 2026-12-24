@@ -95,6 +95,7 @@ internal fun Root(state: AppState) {
             when {
                 activeTool != null -> activeTool = null
                 state.screen == Screen.Studio -> state.screen = state.origin
+                state.screen == Screen.Tools -> state.screen = state.origin
                 else -> state.screen = Screen.Home
             }
         }
@@ -116,7 +117,7 @@ internal fun Root(state: AppState) {
                 onOpen = { openPicker() },
                 onTool = openTool,
             )
-            Screen.Tools -> AllToolsScreen(state = state, onTool = { id -> activeTool = id })
+            Screen.Tools -> AllToolsScreen(state = state, onTool = openTool)
             Screen.Studio -> StudioScreen(state = state, onTool = { id -> activeTool = id })
             Screen.Organize -> OrganizeScreen(state = state)
             Screen.Spaces -> SpacesScreen(state = state)
