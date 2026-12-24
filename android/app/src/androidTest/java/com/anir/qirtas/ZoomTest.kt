@@ -17,6 +17,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.anir.qirtas.data.Prefs
+import com.anir.qirtas.data.Recents
 import com.anir.qirtas.engine.Engine
 import com.anir.qirtas.ui.AppState
 import com.anir.qirtas.ui.QirtasTheme
@@ -38,6 +39,8 @@ class ZoomTest {
     private fun open(pages: Int, scroll: Boolean) {
         Prefs.init(context)
         Prefs.scrollMode = scroll
+        Recents.init(context)
+        Recents.save(context, emptyList())
         val dir = File(context.cacheDir, "zoom").apply { mkdirs() }
         val file = File(dir, "doc_$pages.pdf")
         if (!file.exists()) Engine.sample(file, pages)
