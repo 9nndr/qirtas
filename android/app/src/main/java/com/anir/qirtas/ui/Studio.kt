@@ -176,13 +176,16 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
         if (!scrollMode) state.rememberPosition(state.page, 0, zoom, false, thumbPath)
     }
 
-    // A new page starts fitted, never zoomed into the middle of the previous page.
+    // A new page starts fitted, never zoomed into the middle of the previous page. The page he
+    // stopped on when he last read this file is the exception: that zoom is restored on purpose.
+    var lastPage by remember { mutableStateOf(state.page) }
     LaunchedEffect(state.page, scrollMode) {
-        if (!scrollMode) {
+        if (!scrollMode && state.page != lastPage) {
             zoom = 1f
             panX = 0f
             panY = 0f
         }
+        lastPage = state.page
     }
 
     LaunchedEffect(mode, state.page, doc.revision) {
