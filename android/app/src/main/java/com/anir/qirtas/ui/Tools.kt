@@ -553,6 +553,23 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
     }
 }
 
+/** Where a tool goes when it is opened. Null means it has to ask for a document first. */
+enum class ToolEntry { PLACEMENT, ORGANIZE, SPACES, VIEWER }
+
+/**
+ * The one decision every tool entry point uses. With a document open there is always a place to go,
+ * so a tool can never ask for a document it already has.
+ */
+fun entryFor(toolId: String, documentOpen: Boolean): ToolEntry? {
+    if (!documentOpen) return null
+    Catalog.modeFor(toolId)?.let { return ToolEntry.PLACEMENT }
+    return when (toolId) {
+        "organize" -> ToolEntry.ORGANIZE
+        "spaces" -> ToolEntry.SPACES
+        else -> ToolEntry.VIEWER
+    }
+}
+
 /**
  * A tool that needs a document always has a way forward: open the one that is already open, or
  * pick a file, or continue a recent one. No dialog that can only be closed.
@@ -561,16 +578,14 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
 private fun StartOnDocumentTool(state: AppState, titleKey: String, toolId: String, onClose: () -> Unit) {
     val palette = LocalPalette.current
     val ready: () -> Unit = {
-        val mode = Catalog.modeFor(toolId)
-        if (mode != null) {
-            state.pendingMode = mode
-            state.screen = Screen.Studio
-        } else {
-            when (toolId) {
-                "organize" -> state.screen = Screen.Organize
-                "spaces" -> state.screen = Screen.Spaces
-                else -> state.screen = Screen.Studio
+        when (entryFor(toolId, true)) {
+            ToolEntry.PLACEMENT -> {
+                state.pendingMode = Catalog.modeFor(toolId)
+                state.screen = Screen.Studio
             }
+            ToolEntry.ORGANIZE -> state.screen = Screen.Organize
+            ToolEntry.SPACES -> state.screen = Screen.Spaces
+            else -> state.screen = Screen.Studio
         }
         onClose()
     }

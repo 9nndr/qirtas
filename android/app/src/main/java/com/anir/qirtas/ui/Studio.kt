@@ -223,7 +223,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
             // A small copy of the page he stopped on, for the recent list.
             thumbPath = Recents.writeThumb(context, state.openedPath ?: doc.current.absolutePath, frame) ?: thumbPath
             renderError = null
-        } else if (frame == null && renderError == null) {
+        } else {
             renderError = state.t("render_failed")
         }
         renderScale = scale

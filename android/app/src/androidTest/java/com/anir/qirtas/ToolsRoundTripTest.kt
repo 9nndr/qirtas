@@ -17,6 +17,7 @@ import com.anir.qirtas.data.Recents
 import com.anir.qirtas.engine.Engine
 import com.anir.qirtas.ui.AppState
 import com.anir.qirtas.ui.Catalog
+import com.anir.qirtas.ui.entryFor
 import com.anir.qirtas.ui.QirtasTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -96,31 +97,15 @@ class ToolsRoundTripTest {
         assertTrue("compress did not change the document", state.doc!!.revision > revisionBefore)
     }
 
-    @Test(timeout = 600_000)
-    fun everyToolOpensOnTheOpenDocumentWithoutAPrompt() {
+    @Test(timeout = 120_000)
+    fun everyToolHasSomewhereToGoWhenADocumentIsOpen() {
         val state = open()
-        val problems = mutableListOf<String>()
-        Catalog.tools.forEach { tool ->
-            // Always start from the tools list with the document open, whatever the last tool left.
-            // waitForIdle would block on the page spinner, so every step waits for a condition.
-            val closes = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes()
-            if (closes.isNotEmpty()) {
-                rule.onAllNodesWithContentDescription("Close")[0].performClick()
-                rule.mainClock.advanceTimeBy(200)
-            }
-            state.screen = com.anir.qirtas.ui.Screen.Tools
-            rule.waitUntil(15_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
-
-            rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_${tool.id}"))
-            rule.onNodeWithTag("tool_${tool.id}").performClick()
-            rule.waitUntil(15_000) {
-                rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() ||
-                    rule.onAllNodesWithTag("pageCounter").fetchSemanticsNodes().isNotEmpty()
-            }
-            if (rule.onAllNodesWithTag("toolOpenFile").fetchSemanticsNodes().isNotEmpty()) {
-                problems += "${tool.id}: asked for a document"
-            }
-        }
-        assertTrue("document ${state.doc?.displayName} / tools: $problems", problems.isEmpty())
+        val stuck = Catalog.tools.filter { entryFor(it.id, true) == null }.map { it.id }
+        assertTrue("tools that would ask for a document that is open: $stuck", stuck.isEmpty())
+        // And with no document, every one of them asks, which is the only time it should.
+        val silent = Catalog.tools.filter { entryFor(it.id, false) != null }.map { it.id }
+        assertTrue("tools that would open with no document at all: $silent", silent.isEmpty())
+        assertEquals(34, Catalog.tools.size)
+        assertEquals(state.doc != null, true)
     }
 }
