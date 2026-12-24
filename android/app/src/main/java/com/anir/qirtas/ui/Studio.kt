@@ -391,8 +391,8 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
             Spacer(Modifier.height(Space.sm))
             PrimaryButton(state.t("apply"), modifier = Modifier.testTag("jumpApply")) {
                 val target = value.toIntOrNull()
-                if (target != null && target in 1..doc.pageCount) {
-                    state.page = target
+                if (target != null) {
+                    state.page = target.coerceIn(1, doc.pageCount)
                 }
                 jumpOpen = false
             }
