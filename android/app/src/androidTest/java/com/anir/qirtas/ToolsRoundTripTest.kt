@@ -54,7 +54,7 @@ class ToolsRoundTripTest {
         val state = AppState(context)
         state.openPath(file.absolutePath)
         rule.setContent { QirtasTheme(paperTheme = state.paper) { Root(state) } }
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(300)
         rule.waitUntil(30_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
         return state
     }
@@ -67,10 +67,10 @@ class ToolsRoundTripTest {
 
         // Out to the tools list and back: the page is still the drawn page, with no spinner.
         rule.onNodeWithTag("toolsButton").performClick()
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(300)
         rule.onNodeWithTag("activeDocument").assertIsDisplayed()
         rule.onNodeWithTag("backButton").performClick()
-        rule.waitForIdle()
+        rule.waitUntil(15_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("pageImage").assertIsDisplayed()
         assertTrue(
             "the viewer went back to a spinner after the round trip",
@@ -83,16 +83,16 @@ class ToolsRoundTripTest {
 
         // And a tool still runs on that document.
         rule.onNodeWithTag("toolsButton").performClick()
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(300)
         rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_compress"))
         rule.onNodeWithTag("tool_compress").performClick()
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(300)
         assertTrue(
             "compress asked for a document while one is open",
             rule.onAllNodesWithTag("toolOpenFile").fetchSemanticsNodes().isEmpty(),
         )
         rule.onNodeWithText("Apply").performClick()
-        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(300)
         assertTrue("compress did not change the document", state.doc!!.revision > revisionBefore)
     }
 
@@ -102,17 +102,21 @@ class ToolsRoundTripTest {
         val problems = mutableListOf<String>()
         Catalog.tools.forEach { tool ->
             // Always start from the tools list with the document open, whatever the last tool left.
+            // waitForIdle would block on the page spinner, so every step waits for a condition.
             val closes = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes()
             if (closes.isNotEmpty()) {
                 rule.onAllNodesWithContentDescription("Close")[0].performClick()
-                rule.waitForIdle()
+                rule.mainClock.advanceTimeBy(200)
             }
             state.screen = com.anir.qirtas.ui.Screen.Tools
-            rule.waitForIdle()
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
 
             rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_${tool.id}"))
             rule.onNodeWithTag("tool_${tool.id}").performClick()
-            rule.waitForIdle()
+            rule.waitUntil(15_000) {
+                rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() ||
+                    rule.onAllNodesWithTag("pageCounter").fetchSemanticsNodes().isNotEmpty()
+            }
             if (rule.onAllNodesWithTag("toolOpenFile").fetchSemanticsNodes().isNotEmpty()) {
                 problems += "${tool.id}: asked for a document"
             }
