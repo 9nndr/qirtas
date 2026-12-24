@@ -82,16 +82,22 @@ jobs:
             # come out of the app's own storage through run-as.
             mkdir -p walk-files; adb shell run-as com.anir.qirtas ls files/walk 2>/dev/null | tr -d '\r' | while read f; do adb exec-out run-as com.anir.qirtas cat "files/walk/$f" > "walk-files/$f" || true; done
             cp walk-files/tool-walk.txt tool-walk.txt 2>/dev/null || true
+            # The report is also printed by the test, so the device log carries a copy that needs no
+            # storage permission at all.
+            adb logcat -d -v brief > logcat.txt || true
+            awk '/tool walk, one line per tool/,/skipped [0-9]+/' logcat.txt > tool-walk-from-log.txt || true
+            if [ ! -s tool-walk.txt ]; then cp tool-walk-from-log.txt tool-walk.txt 2>/dev/null || true; fi
             cat tool-walk.txt || echo "no report was written"
 
       - name: Fail when a tool failed
         if: always()
         run: |
-          if grep -q " FAIL " tool-walk.txt 2>/dev/null; then
+          test -s tool-walk.txt
+          if grep -q " FAIL " tool-walk.txt; then
             echo "at least one tool failed on Android ${{ matrix.api-level }}"
             exit 1
           fi
-          test -s tool-walk.txt
+          grep -q "passed 34" tool-walk.txt
 
       - name: Upload the report
         if: always()
@@ -101,5 +107,6 @@ jobs:
           path: |
             tool-walk.txt
             walk-files/**
+            logcat.txt
             android/app/build/reports/androidTests/connected/**
           if-no-files-found: warn
