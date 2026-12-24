@@ -76,7 +76,11 @@ class AuditTest {
         Recents.init(context)
         Recents.save(context, emptyList())
         Prefs.scrollMode = false
+        // The methods share one process, so the language one of them chose would otherwise leak
+        // into the next and make it look for English labels that are not on screen.
         Prefs.language = "en"
+        runCatching { rule.activityRule.scenario.recreate() }
+        rule.waitForIdle()
         Intents.init()
         val handled = Instrumentation.ActivityResult(Activity.RESULT_OK, null)
         intending(IntentMatchers.hasAction(Intent.ACTION_CHOOSER)).respondWith(handled)
@@ -159,7 +163,8 @@ class AuditTest {
         closeDialogs()
         goHome()
         pick(file)
-        if (!clickText("Open file")) return "no open button on the home screen"
+        val label = if (Prefs.language == "ar") "افتح ملف" else "Open file"
+        if (!clickText(label)) return "no open button on the home screen"
         return runCatching {
             rule.waitUntil(timeoutMs) {
                 rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() ||
@@ -222,7 +227,7 @@ class AuditTest {
         canvas.drawColor(Color.WHITE)
         val paint = Paint().apply { color = Color.BLACK; textSize = 42f; isAntiAlias = true }
         repeat(20) { i -> canvas.drawText("scanned line $i of a paper document", 90f, 180f + i * 70f, paint) }
-        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+        png.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
         Engine.imagesToPdf(listOf(png), file)
         return file
     }
@@ -271,7 +276,7 @@ class AuditTest {
             "الأرقام: ١٢٣٤٥٦٧٨٩٠",
         )
         lines.forEachIndexed { i, line -> canvas.drawText(line, 1150f, 220f + i * 90f, paint) }
-        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+        png.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
         Engine.imagesToPdf(listOf(png), file)
         return file
     }
@@ -335,7 +340,7 @@ class AuditTest {
         closeDialogs()
         goHome()
         pick(locked)
-        clickText("Open file")
+        clickText(if (Prefs.language == "ar") "افتح ملف" else "Open file")
         rule.waitForIdle()
         openTool("unlock")
         if (rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty()) {
@@ -393,7 +398,8 @@ class AuditTest {
 
         // A tool that needs a document, with none open: it must offer a way forward.
         openTool("compress")
-        val offersWay = shows("Open file") || shows("Select a PDF") || shows("Recent")
+        val offersWay = shows("Open file") || shows("Select a PDF") || shows("Recent") ||
+            shows("افتح ملف") || shows("ملف حديث")
         line("tool/needs-document", if (offersWay) "PASS" else "FAIL", "the tool offers to open a file instead of a dead end")
         closeDialogs()
 
@@ -465,7 +471,9 @@ class AuditTest {
         line("large/paging", "PASS", "ten page turns on a ${Engine.inspect(large).pageCount} page file without a crash")
 
         // Continuous layout over the same document.
-        runCatching { rule.onAllNodesWithContentDescription("Reading layout")[0].performClick() }
+        runCatching { rule.onNodeWithTag("moreButton").performClick() }
+        rule.waitForIdle()
+        runCatching { rule.onAllNodesWithText("Reading layout")[0].performClick() }
         rule.waitForIdle()
         val continuous = rule.onAllNodesWithTag("pageList").fetchSemanticsNodes().isNotEmpty()
         if (continuous) {
