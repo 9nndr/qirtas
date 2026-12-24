@@ -15,6 +15,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.anir.qirtas.data.Prefs
 import com.anir.qirtas.engine.Engine
 import com.anir.qirtas.ui.AppState
 import com.anir.qirtas.ui.QirtasTheme
@@ -34,6 +35,8 @@ class PagingTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     private fun openDocument(pages: Int) {
+        Prefs.init(context)
+        Prefs.scrollMode = false
         val dir = File(context.cacheDir, "paging").apply { mkdirs() }
         val file = File(dir, "long_$pages.pdf")
         if (!file.exists()) Engine.sample(file, pages)

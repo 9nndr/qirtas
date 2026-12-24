@@ -30,6 +30,11 @@ object Prefs {
         get() = sp.getString("recent", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         set(value) = sp.edit().putString("recent", value.take(12).joinToString("\n")).apply()
 
+    /** Reading layout: true = pages stacked and scrolled, false = one page at a time. */
+    var scrollMode: Boolean
+        get() = sp.getBoolean("scroll_mode", true)
+        set(value) = sp.edit().putBoolean("scroll_mode", value).apply()
+
     var updateCheckEnabled: Boolean
         get() = sp.getBoolean("updates", true)
         set(value) = sp.edit().putBoolean("updates", value).apply()

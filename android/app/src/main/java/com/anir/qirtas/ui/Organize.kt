@@ -1,10 +1,12 @@
 package com.anir.qirtas.ui
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,11 +19,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +49,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import com.anir.qirtas.data.Files
 import com.anir.qirtas.engine.Engine
@@ -51,6 +63,7 @@ import kotlin.math.roundToInt
  * screen; every action writes a new revision of the document through the engine and then re-reads
  * the page count, so what is shown and what is saved can never disagree.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OrganizeScreen(state: AppState) {
     val palette = LocalPalette.current
@@ -163,14 +176,24 @@ fun OrganizeScreen(state: AppState) {
         }
     }
 
+    var jumpOpen by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+
     Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
         AppBar(title = state.t("organize"), onBack = { state.screen = Screen.Studio }) {
             Text(
-                text = "${selection().size}/${order.size}",
+                text = "${state.page}/${order.size}" + if (selection().isNotEmpty()) " · ${selection().size}" else "",
                 color = palette.muted,
                 style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                 modifier = Modifier.testTag("organizeCount"),
             )
+            IconButton(
+                onClick = { jumpOpen = true },
+                modifier = Modifier.testTag("organizeJump"),
+            ) {
+                Icon(Icons.Rounded.MenuBook, contentDescription = state.t("jump_page"), tint = palette.text)
+            }
         }
 
         Row(
@@ -179,7 +202,7 @@ fun OrganizeScreen(state: AppState) {
         ) {
             GhostButton(state.t("rotate_ccw"), Modifier.weight(1f)) { rotate(-90) }
             GhostButton(state.t("rotate_cw"), Modifier.weight(1f)) { rotate(90) }
-            GhostButton(state.t("delete_page"), Modifier.weight(1f), tint = palette.accent) { confirmDelete = true }
+            GhostButton(state.t("delete_page"), Modifier.weight(1f)) { confirmDelete = true }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.xxs),
@@ -202,6 +225,7 @@ fun OrganizeScreen(state: AppState) {
             contentPadding = PaddingValues(start = Space.sm, end = Space.sm, top = Space.xs, bottom = Space.lg),
             horizontalArrangement = Arrangement.spacedBy(Space.sm),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
+            state = gridState,
             modifier = Modifier.fillMaxSize().testTag("pagesGrid"),
         ) {
             itemsIndexed(order) { index, page ->
@@ -213,9 +237,16 @@ fun OrganizeScreen(state: AppState) {
                         .clip(shape)
                         .background(if (isSelected) palette.accent.copy(alpha = 0.16f) else palette.card)
                         .border(1.dp, if (isSelected) palette.accent else palette.line, shape)
-                        .clickable {
-                            if (selected[page] == true) selected.remove(page) else selected[page] = true
-                        }
+                        .combinedClickable(
+                            onClick = {
+                                // A tap opens that page in the viewer.
+                                state.page = page
+                                state.screen = Screen.Studio
+                            },
+                            onLongClick = {
+                                if (selected[page] == true) selected.remove(page) else selected[page] = true
+                            },
+                        )
                         .pointerInput(order) {
                             detectDragGesturesAfterLongPress(
                                 onDragStart = { dragging = index; dragDy = 0f },
@@ -257,6 +288,21 @@ fun OrganizeScreen(state: AppState) {
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
+                        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                            IconButton(
+                                onClick = {
+                                    if (selected[page] == true) selected.remove(page) else selected[page] = true
+                                },
+                                modifier = Modifier.size(30.dp).testTag("select_$page"),
+                            ) {
+                                Icon(
+                                    if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                    contentDescription = state.t("select_page"),
+                                    tint = if (isSelected) palette.accent else palette.muted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(Space.xxs))
                     Text(
@@ -264,6 +310,25 @@ fun OrganizeScreen(state: AppState) {
                         color = if (isSelected) palette.accent else palette.muted,
                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                     )
+                }
+            }
+        }
+    }
+
+    if (jumpOpen) {
+        var value by remember { mutableStateOf(state.page.toString()) }
+        ToolDialog(title = state.t("jump_page"), onDismiss = { jumpOpen = false }) {
+            Field("${state.t("page")} 1–${order.size}", value, { input -> value = input.filter { it.isDigit() } }, numeric = true, tag = "organizeJumpField")
+            Spacer(Modifier.height(Space.sm))
+            PrimaryButton(state.t("apply"), modifier = Modifier.testTag("organizeJumpApply")) {
+                val target = value.toIntOrNull()
+                if (target != null) {
+                    val page = target.coerceIn(1, order.size)
+                    state.page = page
+                    jumpOpen = false
+                    scope.launch { gridState.animateScrollToItem((page - 1).coerceAtLeast(0)) }
+                } else {
+                    jumpOpen = false
                 }
             }
         }
