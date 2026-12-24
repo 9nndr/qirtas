@@ -81,9 +81,9 @@ fun ConsoleScreen(state: AppState) {
                         }
                         running = false
                         output = if (result == null) {
-                            "error: " + state.t("cli_timeout")
+                            state.t("error_prefix") + state.t("cli_timeout")
                         } else {
-                            (if (result.ok) "" else "error: ") + result.output
+                            (if (result.ok) "" else state.t("error_prefix")) + result.output
                         }
                     }
                 }
@@ -209,7 +209,7 @@ fun McpScreen(state: AppState) {
                 Spacer(Modifier.height(Space.sm))
                 GroupCard {
                     Text(
-                        text = "${McpServer.TOOLS.size} tools: " + McpServer.TOOLS.joinToString(", "),
+                        text = "${McpServer.TOOLS.size} ${state.t("tools_list")}" + McpServer.TOOLS.joinToString(", "),
                         color = palette.muted,
                         style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(Space.lg),

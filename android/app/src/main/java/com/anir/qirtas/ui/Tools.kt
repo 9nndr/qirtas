@@ -125,7 +125,7 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
                 Field(state.t("header"), header, { header = it })
                 Field(state.t("footer"), footer, { footer = it })
                 Field(state.t("bates_prefix"), prefix, { prefix = it })
-                Field("Bates #", start, { start = it }, numeric = true)
+                Field(state.t("bates_number"), start, { start = it }, numeric = true)
                 ToggleRow(state.t("page_numbers"), numbers) { numbers = it }
                 Spacer(Modifier.height(Space.sm))
                 PrimaryButton(state.t("apply"), enabled = doc != null) {
@@ -227,7 +227,7 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
             var per by remember { mutableStateOf("2") }
             val heavy = rememberHeavyRunner(state)
             ToolDialog(state.t("burst"), onClose) {
-                Field("Pages per file", per, { per = it }, numeric = true)
+                Field(state.t("pages_per_file"), per, { per = it }, numeric = true)
                 Spacer(Modifier.height(Space.sm))
                 PrimaryButton(state.t("apply"), enabled = doc != null) {
                     val source = doc?.current ?: return@PrimaryButton
@@ -373,7 +373,7 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
                         Spacer(Modifier.height(Space.xs))
                         Column(modifier = Modifier.padding(start = Space.sm)) {
                             Text("${state.t("score")} / 100", color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
-                            Text("${r.pages} ${state.t("page")} · ${r.fonts} fonts · ${r.images} images", color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                            Text("${r.pages} ${state.t("page")} · ${r.fonts} ${state.t("fonts")} · ${r.images} ${state.t("images")}", color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                         }
                     }
                     Spacer(Modifier.height(Space.md))
@@ -441,7 +441,7 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
                 if (summary == null && doc != null) state.run { summary = Engine.summary(doc.current, 6) }
                 val s = summary
                 if (s != null) {
-                    Text("${s.pages} ${state.t("page")} · ${s.words} words · ~${s.readMinutes} min", color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                    Text("${s.pages} ${state.t("page")} · ${s.words} ${state.t("words")} · ~${s.readMinutes} ${state.t("minutes_short")}", color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(Space.sm))
                     s.points.forEach { point ->
                         Text("• $point", color = palette.text, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = Space.xxs))

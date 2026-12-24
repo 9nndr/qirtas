@@ -28,6 +28,14 @@ object I18n {
 
     private val en = mapOf(
         "app_name" to "Paperbat",
+        "words" to "words",
+        "minutes_short" to "min",
+        "fonts" to "fonts",
+        "images" to "images",
+        "pages_per_file" to "Pages per file",
+        "bates_number" to "Bates #",
+        "error_prefix" to "error: ",
+        "tools_list" to "tools: ",
         "tagline" to "Offline PDF studio",
         "hero" to "What would you like to work on today?",
         "open_file" to "Open file",
@@ -229,6 +237,14 @@ object I18n {
 
     private val ar = mapOf(
         "app_name" to "Paperbat",
+        "words" to "كلمة",
+        "minutes_short" to "دقيقة",
+        "fonts" to "خط",
+        "images" to "صورة",
+        "pages_per_file" to "صفحات في كل ملف",
+        "bates_number" to "رقم بيتس",
+        "error_prefix" to "خطأ: ",
+        "tools_list" to "أدوات: ",
         "tagline" to "استوديو PDF بدون إنترنت",
         "hero" to "تحب تشتغل على إيه النهاردة؟",
         "open_file" to "افتح ملف",
