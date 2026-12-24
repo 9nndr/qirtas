@@ -31,11 +31,14 @@ class OrganizeTest {
         val dir = workDir()
         val source = sample(dir, 10)
         val out = File(dir, "rotated.pdf")
-        Engine.organize(source, listOf(2 to 90, 3 to 0), out)
+        // The organiser sends the whole page order with the rotations applied, as the screen does.
+        val order = (1..10).map { page -> page to if (page == 2) 90 else 0 }
+        Engine.organize(source, order, out)
         val meta = Engine.inspect(out)
         assertEquals(10, meta.pageCount)
         assertEquals(0, meta.pages[0].rotation)
         assertEquals(90, meta.pages[1].rotation)
+        assertEquals(0, meta.pages[2].rotation)
     }
 
     @Test(timeout = 120_000)
@@ -46,7 +49,6 @@ class OrganizeTest {
         // keep pages 1, 2, 4, 5 ... i.e. drop 3 and 10
         val order = listOf(1, 2, 4, 5, 6, 7, 8, 9)
         Engine.organize(source, order.map { it to 0 }, out)
-        assertEquals(8, Engine.inspect(out).pageCount)
         assertEquals(8, Engine.inspect(out).pageCount)
     }
 

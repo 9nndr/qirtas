@@ -183,7 +183,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (rendering) {
                 androidx.compose.material3.CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.sm).size(18.dp),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.sm).size(18.dp).testTag("rendering"),
                     strokeWidth = 2.dp,
                     color = palette.accent,
                 )
@@ -336,7 +336,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
             IconButton(
                 onClick = { if (state.page > 1) state.page -= 1 },
                 enabled = state.page > 1,
-                modifier = Modifier.testTag("prevPage"),
+                modifier = Modifier.size(40.dp).testTag("prevPage"),
             ) {
                 Text(
                     "‹",
@@ -355,25 +355,26 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                 Text(
                     text = "${state.t("page")} ${state.page} ${state.t("of")} ${doc.pageCount}",
                     color = palette.text,
+                    maxLines = 1,
                     style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                 )
             }
-            IconButton(onClick = { zoom = (zoom - 0.25f).coerceAtLeast(0.75f) }) {
+            IconButton(onClick = { zoom = (zoom - 0.25f).coerceAtLeast(0.75f) }, modifier = Modifier.size(40.dp)) {
                 Text("−", color = palette.text)
             }
-            IconButton(onClick = { zoom = 1f }) {
+            IconButton(onClick = { zoom = 1f }, modifier = Modifier.size(40.dp)) {
                 Text(state.t("zoom_fit"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
             }
-            IconButton(onClick = { zoom = (zoom + 0.25f).coerceAtMost(4f) }) {
+            IconButton(onClick = { zoom = (zoom + 0.25f).coerceAtMost(4f) }, modifier = Modifier.size(40.dp)) {
                 Text("+", color = palette.text)
             }
-            IconButton(onClick = { state.screen = Screen.Organize }) {
+            IconButton(onClick = { state.screen = Screen.Organize }, modifier = Modifier.size(40.dp).testTag("organizeButton")) {
                 Icon(Icons.Rounded.GridView, contentDescription = state.t("organize"), tint = palette.text)
             }
             IconButton(
                 onClick = { if (state.page < doc.pageCount) state.page += 1 },
                 enabled = state.page < doc.pageCount,
-                modifier = Modifier.testTag("nextPage"),
+                modifier = Modifier.size(40.dp).testTag("nextPage"),
             ) {
                 Text(
                     "›",

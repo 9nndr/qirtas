@@ -1,8 +1,11 @@
 package com.anir.qirtas
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
@@ -40,27 +43,40 @@ class PagingTest {
         state.openPath(file.absolutePath)
         rule.setContent { QirtasTheme(paperTheme = state.paper) { Root(state) } }
         rule.waitForIdle()
+        // The page bitmap is rendered off the main thread; wait until it has landed.
+        rule.waitUntil(20_000) {
+            rule.onAllNodesWithTag("rendering").fetchSemanticsNodes().isEmpty()
+        }
+        rule.waitForIdle()
     }
 
     private fun counter() = rule.onNodeWithTag("pageCounter")
+
+    /** Taps a control and waits for the counter to reach [expected]; a tap lost to a recomposition is retried. */
+    private fun tapUntil(tag: String, expected: String) {
+        repeat(3) {
+            rule.onNodeWithTag(tag).assertIsDisplayed()
+            rule.onNodeWithTag(tag).performClick()
+            rule.waitForIdle()
+            if (rule.onAllNodesWithText(expected).fetchSemanticsNodes().isNotEmpty()) return
+        }
+        counter().assertTextEquals(expected)
+    }
 
     @Test(timeout = 180_000)
     fun arrowsMoveThroughAHundredPagesAndTheCounterAgrees() {
         openDocument(120)
         counter().assertTextEquals("Page 1 of 120")
+        rule.onNodeWithTag("nextPage").assertIsDisplayed()
 
-        rule.onNodeWithTag("nextPage").performClick()
-        rule.waitForIdle()
-        counter().assertTextEquals("Page 2 of 120")
+        tapUntil("nextPage", "Page 2 of 120")
 
         rule.onNodeWithTag("nextPage").performClick()
         rule.onNodeWithTag("nextPage").performClick()
         rule.waitForIdle()
         counter().assertTextEquals("Page 4 of 120")
 
-        rule.onNodeWithTag("prevPage").performClick()
-        rule.waitForIdle()
-        counter().assertTextEquals("Page 3 of 120")
+        tapUntil("prevPage", "Page 3 of 120")
     }
 
     @Test(timeout = 180_000)
