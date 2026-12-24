@@ -623,7 +623,8 @@ class ToolWalkTest {
             true
         }.getOrDefault(false)
         if (!duplicated) return Outcome.fail("duplicating page 1 did not add a page (${state.doc?.pageCount})")
-        // Page 1 is still selected from the duplicate, so the delete acts on it directly.
+        // Editing clears the selection, so page 1 is picked again before deleting it.
+        if (!tapTag("select_1")) return Outcome.fail("page 1 could not be selected for deleting")
         clickText("Delete page")
         awaitDialog()
         clickText("Delete")
