@@ -80,7 +80,7 @@ class ToolWalkTest {
         return state
     }
 
-    /** Leaves whatever a tool opened: a dialog, a picker, or a screen. */
+    /** Leaves whatever a tool opened: a dialog or a picker. The walk sets the screen itself. */
     private fun closeDialog() {
         repeat(2) {
             val closes = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes()
@@ -88,11 +88,18 @@ class ToolWalkTest {
             runCatching { rule.onAllNodesWithContentDescription("Close")[0].performClick() }
             rule.mainClock.advanceTimeBy(300)
         }
-        runCatching {
-            InstrumentationRegistry.getInstrumentation().uiAutomation
-                .performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        // A system picker has no Close node; back closes it. Only press it when one is up, so the
+        // press can never navigate the app itself.
+        val pickerUp = rule.onAllNodesWithTag("pageCounter").fetchSemanticsNodes().isEmpty() &&
+            rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isEmpty() &&
+            rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isEmpty()
+        if (pickerUp) {
+            runCatching {
+                InstrumentationRegistry.getInstrumentation().uiAutomation
+                    .performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            }
+            rule.mainClock.advanceTimeBy(300)
         }
-        rule.mainClock.advanceTimeBy(300)
     }
 
     /** Types the sample into every text field the dialog shows, so no dialog is left unfilled. */
