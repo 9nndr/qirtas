@@ -73,6 +73,14 @@ jobs:
           find android/app/build/outputs/apk/release -name "*.apk" -exec cp {} out/paperbat.apk \;
           ls -l out
 
+      - name: Check the published APK is arm64 only
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | head -1)
+          "$AAPT" dump badging out/paperbat.apk | grep -E "^package|native-code"
+          if "$AAPT" dump badging out/paperbat.apk | grep -qE "armeabi-v7a|x86_64"; then
+            echo "release APK still carries other ABIs"; exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: paperbat-apk

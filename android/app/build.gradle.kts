@@ -36,12 +36,6 @@ android {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
-            // The published download carries only the 64-bit ARM libraries his phone uses, which
-            // roughly halves the file. The debug build keeps every ABI for the emulator.
-            ndk {
-                abiFilters.clear()
-                abiFilters += listOf("arm64-v8a")
-            }
             if (file(keystorePath).exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -92,4 +86,14 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.6.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation("androidx.compose.ui:ui-tooling")
+}
+
+/**
+ * The published download carries only the 64-bit ARM libraries his phone uses, which roughly
+ * halves the file. The debug variant keeps every ABI so the x86_64 emulator still runs.
+ */
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(listOf("lib/armeabi-v7a/**", "lib/x86_64/**"))
+    }
 }
