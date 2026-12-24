@@ -82,16 +82,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: v${{ github.run_number }}
+          CODE: ${{ github.run_number }}
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG already exists; not overwriting assets"
             exit 0
           fi
-          gh release create "$TAG" out/paperbat.apk \
-            --title "Paperbat $TAG" \
-            --notes "versionCode: ${{ github.run_number }}
-versionName: ${{ github.run_number }}
-Full Android build of Paperbat."
+          NOTES="versionCode: $CODE | versionName: $CODE | Full Android build of Paperbat."
+          gh release create "$TAG" out/paperbat.apk --title "Paperbat $TAG" --notes "$NOTES"
 
   emulator:
     runs-on: ubuntu-latest
