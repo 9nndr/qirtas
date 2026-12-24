@@ -55,7 +55,7 @@ object Recents {
                     zoom = o.optDouble("zoom", 1.0).toFloat().coerceIn(1f, 8f),
                     scroll = o.optBoolean("scroll", true),
                     updatedAt = o.optLong("updatedAt", 0L),
-                    thumb = o.optString("thumb").ifBlank { null },
+                    thumb = if (o.isNull("thumb")) null else o.optString("thumb").ifBlank { null },
                 )
             }
         }.getOrDefault(emptyList())

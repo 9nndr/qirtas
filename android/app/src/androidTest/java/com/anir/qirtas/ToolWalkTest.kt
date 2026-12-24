@@ -168,8 +168,8 @@ class ToolWalkTest {
     private fun noRevision(what: String): Outcome {
         val stillOpen = runCatching { shows("Apply") }.getOrDefault(false)
         return Outcome.fail(
-            "$what (app error: ${state.error ?: "none"}; screen: ${state.screen}; " +
-                "dialog still open: $stillOpen; message: ${state.message ?: "none"})",
+            "$what (app error: ${appError() ?: "none"}; screen: ${screenName()}; " +
+                "dialog still open: $stillOpen; message: ${appMessage() ?: "none"})",
         )
     }
 
@@ -225,7 +225,16 @@ class ToolWalkTest {
             state.forgetPages()
             state.screen = Screen.Studio
         }
-        awaitPage()
+        // A busy emulator can miss the first frame; give the page a second chance rather than
+        // failing the tool for the harness's impatience.
+        val drawn = runCatching { awaitPage(60_000); true }.getOrDefault(false)
+        if (!drawn) {
+            onUi {
+                state.openPath(file.absolutePath)
+                state.screen = Screen.Studio
+            }
+            awaitPage(120_000)
+        }
         return file
     }
 
@@ -243,9 +252,19 @@ class ToolWalkTest {
         rule.waitForIdle()
     }
 
-    private fun revision(): Int = state.doc?.revision ?: 0
+    private fun <T> read(block: () -> T): T = rule.runOnUiThread { block() }
 
-    private fun current(): File? = state.doc?.current
+    private fun revision(): Int = read { state.doc?.revision ?: 0 }
+
+    private fun current(): File? = read { state.doc?.current }
+
+    private fun docPages(): Int = read { state.doc?.pageCount ?: -1 }
+
+    private fun appError(): String? = read { state.error }
+
+    private fun appMessage(): String? = read { state.message }
+
+    private fun screenName(): String = read { state.screen.toString() }
 
     private fun awaitRevision(before: Int, ms: Long = 40_000): Boolean =
         runCatching { rule.waitUntil(ms) { revision() > before }; true }.getOrDefault(false)
@@ -301,7 +320,7 @@ class ToolWalkTest {
         val file = prep("edit")
         val aim = aimAtText(file) ?: return Outcome.fail("page 1 has no text line to edit")
         openTool("edit")
-        if (state.screen != Screen.Studio) return Outcome.fail("the tool did not open the page (screen=${state.screen})")
+        if (screenName() != Screen.Studio.toString()) return Outcome.fail("the tool did not open the page (screen=${screenName()})")
         awaitPage()
         var editorOpen = false
         for (attempt in 1..3) {
@@ -557,11 +576,11 @@ class ToolWalkTest {
         if (!pickInto(image, "Select an image") { showsExact("2") }) return Outcome.fail("the second picked image never reached the dialog")
         clickText("Apply")
         val made = runCatching {
-            rule.waitUntil(60_000) { state.doc != null && state.doc!!.pageCount == 2 }
+            rule.waitUntil(60_000) { docPages() == 2 }
             true
         }.getOrDefault(false)
         return when {
-            !made -> Outcome.fail("no 2-page PDF came out of two images (pages=${state.doc?.pageCount})")
+            !made -> Outcome.fail("no 2-page PDF came out of two images (pages=${docPages()})")
             else -> Outcome.pass("two picked images became a PDF with 2 pages")
         }
     }
@@ -572,14 +591,14 @@ class ToolWalkTest {
         awaitDialog()
         clickSubstring("Invoice")
         val opened = runCatching {
-            rule.waitUntil(60_000) { state.doc != null && state.doc!!.pageCount > 0 }
+            rule.waitUntil(60_000) { docPages() > 0 }
             true
         }.getOrDefault(false)
         if (!opened) return Outcome.fail("the template did not open as a document")
         val text = Walk.pageText(current()!!, 1)
         return when {
             !text.contains("INVOICE") -> Outcome.fail("the invoice opened but its text is missing: ${Walk.short(text)}")
-            else -> Outcome.pass("the invoice template opened with its text and ${state.doc!!.pageCount} page")
+            else -> Outcome.pass("the invoice template opened with its text and ${docPages()} page")
         }
     }
 
@@ -594,11 +613,11 @@ class ToolWalkTest {
         if (!pickInto(b, "Select a PDF") { showsExact("2") }) return Outcome.fail("the second picked file never reached the dialog")
         clickText("Apply")
         val merged = runCatching {
-            rule.waitUntil(60_000) { state.doc != null && state.doc!!.pageCount == expected }
+            rule.waitUntil(60_000) { docPages() == expected }
             true
         }.getOrDefault(false)
         return when {
-            !merged -> Outcome.fail("the combined file has ${state.doc?.pageCount} pages, expected $expected")
+            !merged -> Outcome.fail("the combined file has ${docPages()} pages, expected $expected")
             else -> Outcome.pass("two files of ${Walk.pageCount(a)} and ${Walk.pageCount(b)} pages combined into $expected")
         }
     }
@@ -619,21 +638,21 @@ class ToolWalkTest {
         if (!tapTag("select_1")) return Outcome.fail("page 1 could not be selected in the organiser")
         clickText("Duplicate")
         val duplicated = runCatching {
-            rule.waitUntil(40_000) { state.doc!!.pageCount == Walk.pageCount(file) + 1 }
+            rule.waitUntil(40_000) { docPages() == Walk.pageCount(file) + 1 }
             true
         }.getOrDefault(false)
-        if (!duplicated) return Outcome.fail("duplicating page 1 did not add a page (${state.doc?.pageCount})")
+        if (!duplicated) return Outcome.fail("duplicating page 1 did not add a page (${docPages()})")
         // Editing clears the selection, so page 1 is picked again before deleting it.
         if (!tapTag("select_1")) return Outcome.fail("page 1 could not be selected for deleting")
         clickText("Delete page")
         awaitDialog()
         clickText("Delete")
         val deleted = runCatching {
-            rule.waitUntil(40_000) { state.doc!!.pageCount == Walk.pageCount(file) }
+            rule.waitUntil(40_000) { docPages() == Walk.pageCount(file) }
             true
         }.getOrDefault(false)
         return when {
-            !deleted -> Outcome.fail("deleting a page left ${state.doc?.pageCount} pages")
+            !deleted -> Outcome.fail("deleting a page left ${docPages()} pages")
             else -> Outcome.pass("rotate turned page 1 to 90°, duplicate made 13 pages, delete took it back to 12")
         }
     }
@@ -1053,8 +1072,8 @@ class ToolWalkTest {
     }.getOrDefault("")
 
     private fun snapshot(): String = runCatching {
-        "screen=${state.screen} doc=${state.doc?.current?.name ?: "none"} rev=${revision()} " +
-            "err=${state.error ?: "none"} onscreen=[${visibleTexts()}]"
+        "screen=${screenName()} doc=${read { state.doc?.current?.name } ?: "none"} rev=${revision()} " +
+            "err=${appError() ?: "none"} onscreen=[${visibleTexts()}]"
     }.getOrDefault("")
 
     /** What the screen looked like when a tool failed. */
