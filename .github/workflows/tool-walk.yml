@@ -80,10 +80,21 @@ jobs:
             gradle -p android connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=${{ github.event.inputs.test_class || 'com.anir.qirtas.ToolWalkTest' }} -Pandroid.testInstrumentationRunnerArguments.toolwalk=true || true
             # adb cannot read Android/data on 11 and up, so the report and the failure screenshots
             # come out of the app's own storage through run-as.
-            adb exec-out run-as com.anir.qirtas tar -C /data/data/com.anir.qirtas -cf - files/walk > walk.tar || true
-            tar -xf walk.tar || true
-            cp files/walk/tool-walk.txt tool-walk.txt 2>/dev/null || true
+            mkdir -p walk-files
+            for f in $(adb shell run-as com.anir.qirtas ls files/walk 2>/dev/null | tr -d '\r'); do
+              adb exec-out run-as com.anir.qirtas cat "files/walk/$f" > "walk-files/$f" || true
+            done
+            cp walk-files/tool-walk.txt tool-walk.txt 2>/dev/null || true
             cat tool-walk.txt || echo "no report was written"
+
+      - name: Fail when a tool failed
+        if: always()
+        run: |
+          if grep -q " FAIL " tool-walk.txt 2>/dev/null; then
+            echo "at least one tool failed on Android ${{ matrix.api-level }}"
+            exit 1
+          fi
+          test -s tool-walk.txt
 
       - name: Upload the report
         if: always()
@@ -92,6 +103,6 @@ jobs:
           name: tool-walk-report-api${{ matrix.api-level }}
           path: |
             tool-walk.txt
-            files/walk/**
+            walk-files/**
             android/app/build/reports/androidTests/connected/**
           if-no-files-found: warn

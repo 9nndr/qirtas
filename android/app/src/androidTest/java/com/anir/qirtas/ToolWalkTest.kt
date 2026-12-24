@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
 import androidx.core.content.FileProvider
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.intent.Intents
@@ -1006,6 +1007,23 @@ class ToolWalkTest {
         }
     }
 
+    /** Every piece of text the app was showing, so a failure explains itself. */
+    private fun visibleTexts(): String = runCatching {
+        val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
+        val out = StringBuilder()
+        for (i in 0 until roots) {
+            out.append("root").append(i).append(": ")
+            out.append(rule.onAllNodes(androidx.compose.ui.test.isRoot())[i].printToString(12).take(1200))
+            out.append(" || ")
+        }
+        out.toString()
+    }.getOrDefault("")
+
+    private fun snapshot(): String = runCatching {
+        "screen=${state.screen} doc=${state.doc?.current?.name ?: "none"} rev=${revision()} " +
+            "err=${state.error ?: "none"} onscreen=[${visibleTexts()}]"
+    }.getOrDefault("")
+
     /** What the screen looked like when a tool failed. */
     private fun screenshot(toolId: String) {
         runCatching {
@@ -1074,9 +1092,14 @@ class ToolWalkTest {
             } catch (t: Throwable) {
                 Outcome.fail(t.message?.lineSequence()?.firstOrNull() ?: t.toString())
             }
-            if (outcome.verdict == "FAIL") screenshot(id)
+            val detail = if (outcome.verdict == "FAIL") {
+                screenshot(id)
+                "${outcome.what} [${snapshot()}]"
+            } else {
+                outcome.what
+            }
             runCatching { closeEverything() }
-            report += "${id.padEnd(17)} ${outcome.verdict}  ${outcome.what}"
+            report += "${id.padEnd(17)} ${outcome.verdict}  $detail"
         }
 
         val text = buildString {
