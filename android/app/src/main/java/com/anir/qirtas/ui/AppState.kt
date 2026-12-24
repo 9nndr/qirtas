@@ -12,6 +12,9 @@ import com.anir.qirtas.data.Recents
 import com.anir.qirtas.engine.Engine
 import com.anir.qirtas.engine.PdfMeta
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 sealed class Screen {
     data object Home : Screen()
@@ -96,6 +99,12 @@ class DocSession(val context: Context, initial: File, val displayName: String) {
  * navigation stack, one place where long engine work is serialised.
  */
 class AppState(val context: Context) {
+
+    /**
+     * Work that outlives the screen that started it. A tool dialog closes as soon as Apply is
+     * pressed, so a scope tied to the dialog would cancel the export it just began.
+     */
+    val work: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var screen by mutableStateOf<Screen>(Screen.Home)
     var lang by mutableStateOf(if (Prefs.language.isBlank()) defaultLang() else Lang.fromCode(Prefs.language))

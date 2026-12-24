@@ -348,21 +348,22 @@ class AuditTest {
         closeDialogs()
         goHome()
         openTool("unlock")
-        // With nothing open the tool now asks for the file first, then for the password.
-        if (showsExact(if (Prefs.language == "ar") "افتح ملف" else "Open file")) {
-            pick(locked)
-            clickText(if (Prefs.language == "ar") "افتح ملف" else "Open file")
-            rule.waitForIdle()
-        }
+        // Unlock works on a file: an encrypted document cannot be opened, so it is never in hand.
         val passwordShown = runCatching {
             rule.waitUntil(60_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
             true
         }.getOrDefault(false)
         if (passwordShown) {
+            pick(locked)
+            runCatching { rule.onNodeWithTag("toolOpenFile").performClick() }
+            rule.waitForIdle()
             type(0, "audit1234")
             clickText("Apply")
             rule.waitForIdle()
-            val readable = runCatching { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+            val readable = runCatching {
+                rule.waitUntil(60_000) { rule.onAllNodesWithTag("pageImage").fetchSemanticsNodes().isNotEmpty() }
+                true
+            }.getOrDefault(false)
             line("locked/unlock", if (readable) "PASS" else "FAIL", if (readable) "the password opened it" else "still not readable")
         } else {
             line("locked/unlock", "FAIL", "the unlock tool showed no password field")
@@ -513,6 +514,27 @@ class AuditTest {
             line("large/compress", if (done) "PASS" else "FAIL", "compress on 220 pages took ${(System.currentTimeMillis() - start) / 1000}s")
         } else {
             line("large/compress", "FAIL", "the compress dialog did not open")
+        }
+        closeDialogs()
+
+        // Burst the same big file: many small files written while the app stays usable.
+        val burstDir = Files.cacheDir(context, "burst")
+        val burstBefore = burstDir.listFiles()?.size ?: 0
+        val burstStart = System.currentTimeMillis()
+        openTool("burst")
+        val burstOpen = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty()
+        if (burstOpen) {
+            type(0, "50")
+            clickText("Apply")
+            val grew = runCatching {
+                rule.waitUntil(180_000) { (burstDir.listFiles()?.size ?: 0) >= burstBefore + 4 }
+                true
+            }.getOrDefault(false)
+            val made = (burstDir.listFiles()?.size ?: 0) - burstBefore
+            val seconds = (System.currentTimeMillis() - burstStart) / 1000
+            line("large/burst", if (grew) "PASS" else "FAIL", "$made files of 50 pages from 220 pages in ${seconds}s")
+        } else {
+            line("large/burst", "FAIL", "the burst dialog did not open")
         }
         closeDialogs()
 

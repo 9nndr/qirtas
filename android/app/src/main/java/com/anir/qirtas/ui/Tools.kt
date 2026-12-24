@@ -29,6 +29,9 @@ import com.anir.qirtas.data.Files
 import com.anir.qirtas.engine.Engine
 import com.anir.qirtas.engine.PdfMeta
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 fun exportFile(state: AppState, tag: String, ext: String): File {
     val dir = Files.cacheDir(state.context, "exports")
@@ -45,6 +48,12 @@ fun workingFile(state: AppState, tag: String): File {
 fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
     val palette = LocalPalette.current
     val doc = state.doc
+    // Unlock works on a file, not on the open document: an encrypted file cannot be opened, so it
+    // can never be the document in hand.
+    if (toolId == "unlock") {
+        UnlockTool(state, onClose)
+        return
+    }
     // A tool that needs a document, opened with none, used to show a form whose Apply could never
     // work and no way to open a file. It now offers the file first, then comes back as itself.
     if (doc == null && toolId !in listOf("images_to_pdf", "create_template", "combine")) {
@@ -177,22 +186,6 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
             }
         }
 
-        "unlock" -> {
-            var password by remember { mutableStateOf("") }
-            ToolDialog(state.t("unlock"), onClose) {
-                Field(state.t("password"), password, { password = it })
-                Spacer(Modifier.height(Space.sm))
-                PrimaryButton(state.t("apply"), enabled = doc != null && password.isNotEmpty()) {
-                    if (doc == null) return@PrimaryButton
-                    state.run {
-                        doc.edit("unlock") { from, to -> Engine.unlock(from, password, to) }
-                        state.done(state.t("tool_done"))
-                    }
-                    onClose()
-                }
-            }
-        }
-
         "sanitize" -> {
             ToolDialog(state.t("sanitize"), onClose) {
                 Text(state.t("sanitize_hint"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
@@ -210,17 +203,21 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
 
         "split" -> {
             var pages by remember { mutableStateOf("1-2") }
+            val heavy = rememberHeavyRunner(state)
             ToolDialog(state.t("split"), onClose) {
                 Field(state.t("pages_hint"), pages, { pages = it })
                 Spacer(Modifier.height(Space.sm))
                 PrimaryButton(state.t("apply"), enabled = doc != null) {
-                    if (doc == null) return@PrimaryButton
-                    state.run {
-                        val out = workingFile(state, "split")
-                        Engine.split(doc.current, pages, out)
-                        Files.share(state.context, out, "application/pdf")
-                        state.done(state.t("tool_done"))
-                    }
+                    val source = doc?.current ?: return@PrimaryButton
+                    val out = workingFile(state, "split")
+                    val spec = pages
+                    heavy.run(
+                        work = { Engine.split(source, spec, out) },
+                        then = {
+                            Files.share(state.context, out, "application/pdf")
+                            state.done(state.t("tool_done"))
+                        },
+                    )
                     onClose()
                 }
             }
@@ -228,17 +225,22 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
 
         "burst" -> {
             var per by remember { mutableStateOf("2") }
+            val heavy = rememberHeavyRunner(state)
             ToolDialog(state.t("burst"), onClose) {
                 Field("Pages per file", per, { per = it }, numeric = true)
                 Spacer(Modifier.height(Space.sm))
                 PrimaryButton(state.t("apply"), enabled = doc != null) {
-                    if (doc == null) return@PrimaryButton
-                    state.run {
-                        val dir = Files.cacheDir(state.context, "burst")
-                        val files = Engine.burst(doc.current, per.toIntOrNull() ?: 2, dir)
-                        state.done("${files.size} × ${state.t("page")}")
-                        files.firstOrNull()?.let { Files.share(state.context, it, "application/pdf") }
-                    }
+                    val source = doc?.current ?: return@PrimaryButton
+                    val dir = Files.cacheDir(state.context, "burst")
+                    val count = per.toIntOrNull() ?: 2
+                    var files: List<File> = emptyList()
+                    heavy.run(
+                        work = { files = Engine.burst(source, count, dir) },
+                        then = {
+                            state.done("${files.size} × ${state.t("page")}")
+                            files.firstOrNull()?.let { Files.share(state.context, it, "application/pdf") }
+                        },
+                    )
                     onClose()
                 }
             }
@@ -288,19 +290,26 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
             var format by remember { mutableStateOf("png") }
             var dpi by remember { mutableStateOf(150f) }
             var pages by remember { mutableStateOf("") }
+            val heavy = rememberHeavyRunner(state)
             ToolDialog(state.t("export_images"), onClose) {
                 ChoiceRow(listOf("png" to "PNG", "jpeg" to "JPEG"), format, { format = it })
                 SliderRow("DPI", dpi, 72f..300f, { dpi = it })
                 Field(state.t("pages_hint"), pages, { pages = it })
                 Spacer(Modifier.height(Space.sm))
                 PrimaryButton(state.t("apply"), enabled = doc != null) {
-                    if (doc == null) return@PrimaryButton
-                    state.run {
-                        val dir = Files.cacheDir(state.context, "images_out")
-                        val files = Engine.exportImages(doc.current, dir, format, dpi, pages.ifBlank { null })
-                        state.done("${files.size} × ${format.uppercase()}")
-                        files.firstOrNull()?.let { Files.share(state.context, it, Files.mimeFor(it)) }
-                    }
+                    val source = doc?.current ?: return@PrimaryButton
+                    val dir = Files.cacheDir(state.context, "images_out")
+                    val kind = format
+                    val resolution = dpi
+                    val only = pages.ifBlank { null }
+                    var files: List<File> = emptyList()
+                    heavy.run(
+                        work = { files = Engine.exportImages(source, dir, kind, resolution, only) },
+                        then = {
+                            state.done("${files.size} × ${kind.uppercase()}")
+                            files.firstOrNull()?.let { Files.share(state.context, it, Files.mimeFor(it)) }
+                        },
+                    )
                     onClose()
                 }
             }
@@ -522,6 +531,7 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
         }
 
         "export_docx", "export_md", "export_html" -> {
+            val heavyExport = rememberHeavyRunner(state)
             ToolDialog(state.t(Catalog.byId(toolId)?.titleKey ?: toolId), onClose) {
                 Text(
                     text = state.t("export_hint"),
@@ -530,23 +540,28 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
                 )
                 Spacer(Modifier.height(Space.md))
                 PrimaryButton(state.t("apply"), enabled = doc != null, modifier = Modifier.fillMaxWidth().testTag("exportApply")) {
-                    if (doc == null) return@PrimaryButton
-                    state.run {
-                        val ext = when (toolId) {
-                            "export_docx" -> "docx"
-                            "export_md" -> "md"
-                            else -> "html"
-                        }
-                        val out = File(Files.cacheDir(state.context, "exports"), "export_${System.currentTimeMillis()}.$ext")
-                        out.parentFile?.mkdirs()
-                        val count = when (toolId) {
-                            "export_docx" -> Engine.exportDocx(doc.current, out)
-                            "export_md" -> Engine.exportMarkdown(doc.current, out)
-                            else -> Engine.exportHtml(doc.current, out)
-                        }
-                        state.done("${state.t("saved_to")} ${out.name} ($count)")
-                        Files.share(state.context, out, Files.mimeFor(out))
+                    val source = doc?.current ?: return@PrimaryButton
+                    val ext = when (toolId) {
+                        "export_docx" -> "docx"
+                        "export_md" -> "md"
+                        else -> "html"
                     }
+                    val out = File(Files.cacheDir(state.context, "exports"), "export_${System.currentTimeMillis()}.$ext")
+                    out.parentFile?.mkdirs()
+                    var count = 0
+                    heavyExport.run(
+                        work = {
+                            count = when (toolId) {
+                                "export_docx" -> Engine.exportDocx(source, out)
+                                "export_md" -> Engine.exportMarkdown(source, out)
+                                else -> Engine.exportHtml(source, out)
+                            }
+                        },
+                        then = {
+                            state.done("${state.t("saved_to")} ${out.name} ($count)")
+                            Files.share(state.context, out, Files.mimeFor(out))
+                        },
+                    )
                     onClose()
                 }
             }
@@ -695,3 +710,66 @@ private fun ImagesToPdfTool(state: AppState, onClose: () -> Unit) {
         }
     }
 }
+
+/**
+ * Unlock asks for the file, not for the document in hand: an encrypted file cannot be opened, so
+ * the reader never has it. The tool writes an unlocked copy and opens that copy.
+ */
+@Composable
+private fun UnlockTool(state: AppState, onClose: () -> Unit) {
+    val palette = LocalPalette.current
+    var chosen by remember { mutableStateOf<File?>(null) }
+    var password by remember { mutableStateOf("") }
+    val picker = rememberFilePicker(state) { file -> chosen = file }
+    ToolDialog(state.t("unlock"), onClose) {
+        Text(
+            text = state.t("pick_to_start"),
+            color = palette.muted,
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(Space.md))
+        PrimaryButton(state.t("open_file"), modifier = Modifier.fillMaxWidth().testTag("toolOpenFile")) { picker() }
+        val picked = chosen
+        if (picked != null) {
+            Spacer(Modifier.height(Space.sm))
+            Text(
+                text = Files.displayName(picked),
+                color = palette.text,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Spacer(Modifier.height(Space.md))
+        Field(state.t("password"), password, { password = it })
+        Spacer(Modifier.height(Space.sm))
+        PrimaryButton(state.t("apply"), enabled = picked != null && password.isNotEmpty()) {
+            val source = chosen ?: return@PrimaryButton
+            state.run {
+                val out = workingFile(state, "unlocked")
+                Engine.unlock(source, password, out)
+                state.openPath(out.absolutePath)
+                state.done(state.t("tool_done"))
+            }
+            onClose()
+        }
+    }
+}
+
+/**
+ * Long engine work runs off the main thread with the busy overlay up. A 200 page burst writes a
+ * hundred files; on the main thread that freezes the app and can end in "not responding".
+ */
+private class HeavyRunner(private val state: AppState) {
+    fun run(work: () -> Unit, then: () -> Unit = {}) {
+        state.busy = true
+        state.error = null
+        // The app's own scope, not the dialog's: the dialog closes the moment Apply is pressed.
+        state.work.launch {
+            val failure = withContext(Dispatchers.IO) { runCatching(work).exceptionOrNull() }
+            state.busy = false
+            if (failure != null) state.error = failure.message ?: failure.toString() else then()
+        }
+    }
+}
+
+@Composable
+private fun rememberHeavyRunner(state: AppState): HeavyRunner = remember(state) { HeavyRunner(state) }
