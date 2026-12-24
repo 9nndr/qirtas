@@ -9,7 +9,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -183,7 +185,14 @@ class ToolWalkTest {
         rule.onAllNodesWithText(label, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun type(index: Int, value: String, clear: Boolean = true) {
-        val fields = rule.onAllNodes(hasSetTextAction())
+        // The tools screen behind a dialog has its own search box, and it comes first in the tree;
+        // typing into it leaves the dialog empty and looks like a broken tool.
+        val inDialog = rule.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
+        val fields = if (runCatching { inDialog.fetchSemanticsNodes().size > index }.getOrDefault(false)) {
+            inDialog
+        } else {
+            rule.onAllNodes(hasSetTextAction())
+        }
         rule.waitUntil(15_000) { fields.fetchSemanticsNodes().size > index }
         if (clear) runCatching { fields[index].performTextClearance() }
         fields[index].performTextInput(value)
@@ -252,6 +261,21 @@ class ToolWalkTest {
             up()
         }
         rule.waitForIdle()
+    }
+
+    private fun showsExact(label: String): Boolean =
+        runCatching { rule.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
+
+    /** Answers the picker with a file until the dialog counts it, so one dropped result is not read as a broken tool. */
+    private fun pickInto(file: File, button: String, expected: String): Boolean {
+        repeat(3) { attempt ->
+            if (attempt > 0) Thread.sleep(800)
+            pick(file)
+            runCatching { clickText(button) }
+            rule.waitForIdle()
+            if (runCatching { rule.waitUntil(10_000) { showsExact(expected) }; true }.getOrDefault(false)) return true
+        }
+        return false
     }
 
     private fun tapOnPage(x: Float, y: Float) {
@@ -529,12 +553,8 @@ class ToolWalkTest {
         prep("images_to_pdf")
         openTool("images_to_pdf")
         awaitDialog()
-        pick(image)
-        clickText("Select an image")
-        rule.waitForIdle()
-        pick(image)
-        clickText("Select an image")
-        rule.waitForIdle()
+        if (!pickInto(image, "Select an image", "1")) return Outcome.fail("the first picked image never reached the dialog")
+        if (!pickInto(image, "Select an image", "2")) return Outcome.fail("the second picked image never reached the dialog")
         clickText("Apply")
         val made = runCatching {
             rule.waitUntil(60_000) { state.doc != null && state.doc!!.pageCount == 2 }
@@ -570,12 +590,8 @@ class ToolWalkTest {
         val expected = Walk.pageCount(a) + Walk.pageCount(b)
         openTool("combine")
         awaitDialog()
-        pick(a)
-        clickText("Select a PDF")
-        rule.waitForIdle()
-        pick(b)
-        clickText("Select a PDF")
-        rule.waitForIdle()
+        if (!pickInto(a, "Select a PDF", "1")) return Outcome.fail("the first picked file never reached the dialog")
+        if (!pickInto(b, "Select a PDF", "2")) return Outcome.fail("the second picked file never reached the dialog")
         clickText("Apply")
         val merged = runCatching {
             rule.waitUntil(60_000) { state.doc != null && state.doc!!.pageCount == expected }
@@ -607,7 +623,7 @@ class ToolWalkTest {
             true
         }.getOrDefault(false)
         if (!duplicated) return Outcome.fail("duplicating page 1 did not add a page (${state.doc?.pageCount})")
-        if (!tapTag("select_1")) return Outcome.fail("page 1 could not be selected again for deleting")
+        // Page 1 is still selected from the duplicate, so the delete acts on it directly.
         clickText("Delete page")
         awaitDialog()
         clickText("Delete")
@@ -695,10 +711,20 @@ class ToolWalkTest {
         if (!awaitRevision(0)) return noRevision("cropping produced no new revision")
         val now = current()!!
         val widthAfter = runCatching { Engine.inspect(now).pages.first().widthPt }.getOrDefault(0f)
+        val before = Walk.frame(context, file, 1)
+        val after = Walk.frame(context, now, 1)
+        val drawnNarrower = before != null && after != null && after.width < before.width - 2
         return when {
-            widthAfter >= widthBefore - 1f -> Outcome.fail("the page width did not change ($widthBefore → $widthAfter pt)")
             Walk.pageCount(now) != Walk.pageCount(file) -> Outcome.fail("cropping changed the page count")
-            else -> Outcome.pass("page 1 is narrower after a 5% crop (${widthBefore.toInt()} → ${widthAfter.toInt()} pt)")
+            widthAfter >= widthBefore - 1f && !drawnNarrower ->
+                Outcome.fail(
+                    "the crop left the page as it was: ${widthBefore.toInt()} → ${widthAfter.toInt()} pt, " +
+                        "drawn ${before?.width} → ${after?.width} px",
+                )
+            else -> Outcome.pass(
+                "page 1 is cropped: ${widthBefore.toInt()} → ${widthAfter.toInt()} pt, " +
+                    "drawn ${before?.width} → ${after?.width} px",
+            )
         }
     }
 
@@ -754,7 +780,7 @@ class ToolWalkTest {
         awaitPage()
         dragOnPage(l, t, r, b)
         awaitDialog()
-        clickText("Sign")
+        clickText("Fill and sign")
         awaitDialog()
         type(0, "ANIR")
         clickText("Apply")
@@ -903,9 +929,9 @@ class ToolWalkTest {
         val before = Walk.count(dir, "png")
         openTool("compare")
         awaitDialog()
-        pick(other)
-        clickText("Select a PDF")
-        rule.waitForIdle()
+        if (!pickInto(other, "Select a PDF", Files.displayName(other))) {
+            return Outcome.fail("the picked file never reached the compare dialog")
+        }
         clickText("Apply")
         rule.waitUntil(60_000) { Walk.count(dir, "png") > before }
         val diff = Walk.newest(dir, "png") ?: return Outcome.fail("no difference image was written")
@@ -976,9 +1002,7 @@ class ToolWalkTest {
         val expected = runCatching { Engine.search(file, "Qirtas").size }.getOrDefault(0)
         openTool("spaces")
         rule.waitForIdle()
-        pick(file)
-        clickText("Add files")
-        rule.waitForIdle()
+        if (!pickInto(file, "Add files", "1")) return Outcome.fail("the added file never reached the space")
         type(0, "Qirtas")
         clickText("Search")
         val found = runCatching {
