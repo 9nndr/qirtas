@@ -89,18 +89,23 @@ fun OrganizeScreen(state: AppState) {
     var dragging by remember { mutableStateOf<Int?>(null) }
     var dragDy by remember { mutableStateOf(0f) }
 
-    LaunchedEffect(doc.revision, order) {
-        withContext(Dispatchers.IO) {
-            order.forEach { page ->
-                if (thumbs[page] == null) {
-                    runCatching {
-                        val out = File(Files.cacheDir(context, "thumbs"), "t_${doc.revision}_$page.png")
-                        Engine.render(doc.current, page, 0.4f, out)
-                        BitmapFactory.decodeFile(out.absolutePath)?.let { thumbs[page] = it }
-                    }
-                }
-            }
+    /**
+     * Thumbnails are drawn by the tiles that are actually on screen, not for the whole document in
+     * one go: a 200 page file used to render 200 images and hold them all in memory at once.
+     */
+    suspend fun thumbFor(page: Int) {
+        if (thumbs[page] != null) return
+        val bmp = withContext(Dispatchers.IO) {
+            runCatching {
+                val out = Files.renderTarget(context, "thumbs", "t_${doc.revision}_$page.png", keep = 40)
+                Engine.render(doc.current, page, 0.4f, out)
+                BitmapFactory.decodeFile(out.absolutePath)
+            }.getOrNull()
+        } ?: return
+        if (thumbs.size > 60) {
+            thumbs.keys.filter { it != page }.take(thumbs.size - 40).forEach { thumbs.remove(it) }
         }
+        thumbs[page] = bmp
     }
 
     fun selectedIndices(): List<Int> = order.indices.filter { selected[it] == true }
@@ -237,6 +242,7 @@ fun OrganizeScreen(state: AppState) {
             modifier = Modifier.fillMaxSize().testTag("pagesGrid"),
         ) {
             itemsIndexed(order) { index, page ->
+                LaunchedEffect(page, doc.revision) { thumbFor(page) }
                 val isSelected = selected[index] == true
                 val shape = RoundedCornerShape(10.dp)
                 Column(

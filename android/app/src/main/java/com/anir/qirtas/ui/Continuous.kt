@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
+import com.anir.qirtas.ui.Space
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -46,6 +50,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Continuous reading: every page stacked under the previous one, scrolled vertically the way a
@@ -138,15 +143,27 @@ fun ContinuousPages(
                 val page = index + 1
                 val scale = (1.5f * zoom).coerceIn(1.5f, 3f)
                 var bmp by remember(page, doc.revision) { mutableStateOf<Bitmap?>(null) }
-                LaunchedEffect(page, doc.revision, scale) {
+                var failed by remember(page, doc.revision) { mutableStateOf(false) }
+                var attempt by remember(page, doc.revision) { mutableStateOf(0) }
+                LaunchedEffect(page, doc.revision, scale, attempt) {
                     if (bmp == null) delay(120)
-                    val frame = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val out = File(Files.cacheDir(context, "render"), "scroll_${page}_${doc.revision}_${scale}.png")
-                            Engine.render(doc.current, page, scale, out)
-                            BitmapFactory.decodeFile(out.absolutePath)
-                        }.getOrNull()
+                    // A render that never comes back used to leave this page blank for ever, with
+                    // nothing on screen to say so and no way to try again.
+                    val frame = withTimeoutOrNull(25_000) {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val out = Files.renderTarget(
+                                    context,
+                                    "render",
+                                    "scroll_${page}_${doc.revision}_${scale}.png",
+                                    keep = 12,
+                                )
+                                Engine.render(doc.current, page, scale, out)
+                                BitmapFactory.decodeFile(out.absolutePath)
+                            }.getOrNull()
+                        }
                     }
+                    failed = frame == null
                     if (frame != null) bmp = frame
                 }
                 val aspect = bmp?.let { if (it.width > 0) it.height.toFloat() / it.width else 1.414f } ?: 1.414f
@@ -170,6 +187,24 @@ fun ContinuousPages(
                                 contentScale = ContentScale.FillBounds,
                                 modifier = Modifier.fillMaxSize(),
                             )
+                        }
+                        if (failed && bmp == null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .testTag("pageError_$page")
+                                    .pointerInput(page, attempt) {
+                                        detectTapGestures { attempt += 1 }
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = state.t("render_failed"),
+                                    color = palette.muted,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(Space.md),
+                                )
+                            }
                         }
                     }
                 }

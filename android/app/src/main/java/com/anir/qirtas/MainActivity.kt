@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         state = AppState(this)
+        state.restoreSession(savedInstanceState)
         handleIntent(intent)
         setContent {
             QirtasTheme(paperTheme = state.paper) {
@@ -53,6 +54,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        state.saveSession(outState)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -39,6 +39,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The desktop CLI, typed into the app. Closed interpreter: only the PDF commands exist. */
 @Composable
@@ -73,11 +74,17 @@ fun ConsoleScreen(state: AppState) {
                     history.add(0, command)
                     running = true
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) {
-                            Cli.run(command, target, Files.cacheDir(context, "cli"))
+                        val result = withTimeoutOrNull(120_000) {
+                            withContext(Dispatchers.IO) {
+                                Cli.run(command, target, Files.cacheDir(context, "cli"))
+                            }
                         }
                         running = false
-                        output = (if (result.ok) "" else "error: ") + result.output
+                        output = if (result == null) {
+                            "error: " + state.t("cli_timeout")
+                        } else {
+                            (if (result.ok) "" else "error: ") + result.output
+                        }
                     }
                 }
                 GhostButton(state.t("clear"), modifier = Modifier.weight(1f)) {

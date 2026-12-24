@@ -167,6 +167,43 @@ class AppState(val context: Context) {
 
     fun t(key: String): String = I18n.t(lang, key)
 
+    /**
+     * The session survives the process being killed: the document, the page and the zoom come back
+     * instead of dropping him on the home screen with his file closed.
+     */
+    fun saveSession(out: android.os.Bundle) {
+        out.putString("session_path", openedPath)
+        out.putString(
+            "session_screen",
+            when (screen) {
+                Screen.Studio -> "studio"
+                Screen.Organize -> "organize"
+                Screen.Tools -> "tools"
+                Screen.Settings -> "settings"
+                else -> "home"
+            },
+        )
+        out.putInt("session_page", page)
+        out.putFloat("session_zoom", zoom)
+    }
+
+    fun restoreSession(saved: android.os.Bundle?) {
+        if (saved == null) return
+        val path = saved.getString("session_path")
+        if (path.isNullOrBlank() || !File(path).exists()) return
+        openPath(path)
+        val session = doc ?: return
+        page = saved.getInt("session_page", 1).coerceIn(1, session.pageCount.coerceAtLeast(1))
+        zoom = saved.getFloat("session_zoom", 1f)
+        screen = when (saved.getString("session_screen")) {
+            "organize" -> Screen.Organize
+            "tools" -> Screen.Tools
+            "settings" -> Screen.Settings
+            "home" -> Screen.Home
+            else -> Screen.Studio
+        }
+    }
+
     fun open(uri: Uri, name: String?) {
         origin = if (screen == Screen.Home || screen == Screen.Tools) screen else Screen.Home
         busy = true

@@ -86,6 +86,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -310,10 +311,17 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
                             .background(palette.cardHigh),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val thumb = entry.thumb?.let { BitmapFactory.decodeFile(it) }
-                        if (thumb != null) {
+                        // Decoding on every recomposition of the row made a long recent list janky;
+                        // the bitmap is now decoded once, off the main thread.
+                        val thumb by produceState<android.graphics.Bitmap?>(null, entry.thumb) {
+                            value = withContext(Dispatchers.IO) {
+                                entry.thumb?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
+                            }
+                        }
+                        val thumbBitmap = thumb
+                        if (thumbBitmap != null) {
                             androidx.compose.foundation.Image(
-                                bitmap = thumb.asImageBitmap(),
+                                bitmap = thumbBitmap.asImageBitmap(),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),

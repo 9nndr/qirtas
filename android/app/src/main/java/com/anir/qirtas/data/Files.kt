@@ -15,6 +15,21 @@ object Files {
     fun cacheDir(context: Context, name: String): File =
         File(context.cacheDir, name).apply { mkdirs() }
 
+    /**
+     * A file to render into, in a directory that stays bounded. A long document renders one image
+     * per page and nothing ever deleted them, so the cache grew without limit on the phone.
+     */
+    fun renderTarget(context: Context, dir: String, name: String, keep: Int = 24): File {
+        val folder = cacheDir(context, dir)
+        val files = folder.listFiles()?.filter { it.isFile }.orEmpty()
+        if (files.size > keep) {
+            files.sortedBy { it.lastModified() }
+                .take(files.size - keep)
+                .forEach { runCatching { it.delete() } }
+        }
+        return File(folder, name)
+    }
+
     /** Copies a picked document into app storage so the engine can work on a real path. */
     fun import(context: Context, uri: Uri, suggestedName: String?): File {
         val target = dir(context, "docs")

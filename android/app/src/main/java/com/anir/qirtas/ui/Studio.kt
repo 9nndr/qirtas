@@ -195,9 +195,8 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
         val frame = withTimeoutOrNull(20_000) {
             renderOnWorker {
                 runCatching {
-                    val dir = Files.cacheDir(context, "render")
-                    val out = File(dir, "page_${page}_${file.lastModified()}_${scale}.png")
-                    val tmp = File(dir, "page_${page}_${file.lastModified()}_${scale}.part.png")
+                    val out = Files.renderTarget(context, "render", "page_${page}_${file.lastModified()}_${scale}.png")
+                    val tmp = File(out.parentFile, out.name.replace(".png", ".part.png"))
                     if (tmp.exists()) tmp.delete()
                     val rendered = Engine.render(file, page, scale, tmp)
                     val bitmap = BitmapFactory.decodeFile(tmp.absolutePath)
