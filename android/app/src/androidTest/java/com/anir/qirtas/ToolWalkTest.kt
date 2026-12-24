@@ -178,9 +178,11 @@ class ToolWalkTest {
             true
         }.getOrDefault(false)
 
+        val hadRenderError = rule.onAllNodesWithTag("renderError").fetchSemanticsNodes().isNotEmpty()
         closeDialog()
         return when {
             !changed -> "FAIL Apply did not change the document"
+            !stillDrawn && hadRenderError -> "FAIL the page failed to render after the edit (error shown)"
             !stillDrawn -> "FAIL the page was not drawn afterwards"
             else -> "PASS document changed and the page is still drawn"
         }
@@ -192,6 +194,9 @@ class ToolWalkTest {
         Catalog.tools.forEach { tool ->
             val result = runCatching { walk(state, tool.id) }
                 .getOrElse { "FAIL " + (it.message ?: it.toString()).lineSequence().first() }
+            // Whatever happened, leave the app clean so one bad tool cannot fail the rest.
+            runCatching { closeDialog() }
+            runCatching { state.screen = Screen.Tools }
             report += "${tool.id.padEnd(16)} $result"
         }
 
