@@ -18,6 +18,8 @@ sealed class Screen {
     data object Organize : Screen()
     data object Spaces : Screen()
     data object Settings : Screen()
+    data object Console : Screen()
+    data object Mcp : Screen()
     data object About : Screen()
 }
 
@@ -107,6 +109,7 @@ class AppState(val context: Context) {
     var toolsFilter by mutableStateOf("")
     var toolCategory by mutableStateOf("all")
     var pendingMode by mutableStateOf<String?>(null)
+    var origin by mutableStateOf<Screen>(Screen.Home)
 
     private fun defaultLang(): Lang {
         val device = java.util.Locale.getDefault().language
@@ -126,6 +129,7 @@ class AppState(val context: Context) {
     fun t(key: String): String = I18n.t(lang, key)
 
     fun open(uri: Uri, name: String?) {
+        origin = if (screen == Screen.Home || screen == Screen.Tools) screen else Screen.Home
         busy = true
         error = null
         try {
@@ -145,6 +149,7 @@ class AppState(val context: Context) {
     }
 
     fun openPath(path: String) {
+        origin = if (screen == Screen.Home || screen == Screen.Tools) screen else Screen.Home
         busy = true
         error = null
         try {
@@ -166,6 +171,7 @@ class AppState(val context: Context) {
     }
 
     fun openNew(file: File, name: String) {
+        origin = if (screen == Screen.Home || screen == Screen.Tools) screen else Screen.Home
         val session = DocSession(context, file, name)
         doc = session
         page = 1

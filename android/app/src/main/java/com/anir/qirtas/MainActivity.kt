@@ -96,6 +96,14 @@ private fun Root(state: AppState) {
             "draw" to "draw",
             "edit" to "text",
         )
+        androidx.activity.compose.BackHandler(enabled = activeTool != null || state.screen != Screen.Home) {
+            when {
+                activeTool != null -> activeTool = null
+                state.screen == Screen.Studio -> state.screen = state.origin
+                else -> state.screen = Screen.Home
+            }
+        }
+
         val openTool: (String) -> Unit = { id ->
             val mode = placement[id]
             if (mode != null && state.doc != null) {
@@ -119,6 +127,8 @@ private fun Root(state: AppState) {
             Screen.Organize -> OrganizeScreen(state = state)
             Screen.Spaces -> SpacesScreen(state = state)
             Screen.Settings -> SettingsScreen(state = state)
+            Screen.Console -> com.anir.qirtas.ui.ConsoleScreen(state = state)
+            Screen.Mcp -> com.anir.qirtas.ui.McpScreen(state = state)
             Screen.About -> SettingsScreen(state = state)
         }
 

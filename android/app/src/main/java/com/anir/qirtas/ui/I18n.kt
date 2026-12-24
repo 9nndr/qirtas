@@ -27,9 +27,9 @@ enum class Lang(val code: String, val label: String, val rtl: Boolean) {
 object I18n {
 
     private val en = mapOf(
-        "app_name" to "Qirtas",
+        "app_name" to "Paperbat",
         "tagline" to "Offline PDF studio",
-        "hero" to "What do you want to do with this document?",
+        "hero" to "What would you like to work on today?",
         "open_file" to "Open file",
         "all_tools" to "All tools",
         "suggested_tools" to "Suggested tools",
@@ -184,12 +184,30 @@ object I18n {
         "recent_empty" to "Documents you open will appear here",
         "open_hint" to "Open a PDF to start working on it",
         "quick_start" to "Start",
+        "cli_console" to "Command console",
+        "cli_hint" to "Run the desktop CLI commands inside the app",
+        "cli_command" to "Command",
+        "target_file" to "Target file",
+        "run" to "Run",
+        "history" to "History",
+        "mcp_server" to "MCP server",
+        "mcp_enable" to "Local MCP server",
+        "mcp_on" to "Running",
+        "mcp_off" to "Off",
+        "mcp_port" to "Port",
+        "mcp_port_hint" to "Used when the server starts",
+        "mcp_token" to "Access token",
+        "mcp_token_hint" to "Generated when the server starts",
+        "mcp_regenerate" to "New token",
+        "mcp_clients" to "Connected clients",
+        "mcp_warning" to "The server only answers devices on your local network and stops when you switch it off.",
+
     )
 
     private val ar = mapOf(
-        "app_name" to "Qirtas",
+        "app_name" to "Paperbat",
         "tagline" to "استوديو PDF بدون إنترنت",
-        "hero" to "تحب تعمل إيه في المستند ده؟",
+        "hero" to "تحب تشتغل على إيه النهاردة؟",
         "open_file" to "افتح ملف",
         "all_tools" to "كل الأدوات",
         "suggested_tools" to "أدوات مقترحة",
@@ -344,6 +362,24 @@ object I18n {
         "recent_empty" to "الملفات اللي هتفتحها هتظهر هنا",
         "open_hint" to "افتح ملف PDF وابدأ الشغل عليه",
         "quick_start" to "ابدأ",
+        "cli_console" to "سطر الأوامر",
+        "cli_hint" to "شغّل أوامر CLI بتاعة النسخة المكتبية جوه التطبيق",
+        "cli_command" to "الأمر",
+        "target_file" to "الملف المستهدف",
+        "run" to "تشغيل",
+        "history" to "الأوامر السابقة",
+        "mcp_server" to "خادم MCP",
+        "mcp_enable" to "خادم MCP المحلي",
+        "mcp_on" to "شغّال",
+        "mcp_off" to "مقفول",
+        "mcp_port" to "المنفذ",
+        "mcp_port_hint" to "بيتستخدم وقت تشغيل الخادم",
+        "mcp_token" to "توكن الوصول",
+        "mcp_token_hint" to "بيتولّد عند تشغيل الخادم",
+        "mcp_regenerate" to "توكن جديد",
+        "mcp_clients" to "الأجهزة المتصلة",
+        "mcp_warning" to "الخادم بيرد على أجهزة الشبكة المحلية بس، وبيقف أول ما تقفله.",
+
     )
 
     /** Chrome strings the ten shipped languages already had, kept as they were. */

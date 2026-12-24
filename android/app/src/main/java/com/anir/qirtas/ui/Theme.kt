@@ -13,29 +13,43 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Ink = Color(0xFF101013)
-val Slate = Color(0xFF17171C)
-val Card = Color(0xFF1D1D23)
-val CardHigh = Color(0xFF26262E)
-val Line = Color(0xFF30303A)
-val Coral = Color(0xFFE5484D)
-val CoralSoft = Color(0xFFF2705F)
-val Sand = Color(0xFFF7F3EC)
-val PaperCard = Color(0xFFFFFFFF)
-val PaperLine = Color(0xFFE2DCD1)
-val Muted = Color(0xFF9A9AA6)
-val MutedPaper = Color(0xFF6E6A62)
-val Mint = Color(0xFF3DBE8B)
-val Amber = Color(0xFFE2A33C)
+// Palette taken from the upstream studio stylesheet: the same surfaces, borders, text and accent.
+val Ink = Color(0xFF111114)          // --bg-canvas
+val Slate = Color(0xFF151518)        // --bg-chrome
+val Card = Color(0xFF1A1A1F)         // --bg-card
+val CardHigh = Color(0xFF23232A)     // --bg-panel-elevated
+val Line = Color(0xFF30303A)         // --border
+val Accent = Color(0xFF1473E6)       // --accent / --blue
+val AccentSoft = Color(0xFF0D66D0)   // --blue-hover
+val TextMain = Color(0xFFF3F3F7)     // --text
+val TextSecondary = Color(0xFFD4D4DE) // --text-secondary
+val Muted = Color(0xFF9393A3)        // --text-muted
+val Danger = Color(0xFFE11D48)       // --crimson
+val Mint = Color(0xFF22C55E)         // --green
+val Amber = Color(0xFFF59E0B)        // --amber
+
+val PaperBg = Color(0xFFE4E7EE)      // light --bg-canvas
+val PaperChrome = Color(0xFFF0F2F6)  // light --bg-chrome
+val PaperCard = Color(0xFFFFFFFF)    // light --bg-card
+val PaperCardHigh = Color(0xFFF7F8FB)
+val PaperLine = Color(0xFFD5DAE5)    // light --border
+val PaperText = Color(0xFF141720)    // light --text
+val PaperMuted = Color(0xFF5D6577)   // light --text-muted
+
+// Older names kept so the rest of the UI does not need to change.
+val Coral = Accent
+val CoralSoft = AccentSoft
+val Sand = PaperBg
+val MutedPaper = PaperMuted
 
 private val dark = darkColorScheme(
-    primary = Coral,
+    primary = Accent,
     onPrimary = Color.White,
-    secondary = CoralSoft,
+    secondary = AccentSoft,
     background = Ink,
-    onBackground = Color(0xFFF1F1F4),
+    onBackground = TextMain,
     surface = Slate,
-    onSurface = Color(0xFFF1F1F4),
+    onSurface = TextMain,
     surfaceVariant = Card,
     onSurfaceVariant = Muted,
     outline = Line,
@@ -43,17 +57,17 @@ private val dark = darkColorScheme(
 )
 
 private val light = lightColorScheme(
-    primary = Coral,
+    primary = Accent,
     onPrimary = Color.White,
-    secondary = CoralSoft,
-    background = Sand,
-    onBackground = Color(0xFF1A1A1E),
+    secondary = AccentSoft,
+    background = PaperBg,
+    onBackground = PaperText,
     surface = PaperCard,
-    onSurface = Color(0xFF1A1A1E),
-    surfaceVariant = Color(0xFFF1ECE2),
-    onSurfaceVariant = MutedPaper,
+    onSurface = PaperText,
+    surfaceVariant = PaperCardHigh,
+    onSurfaceVariant = PaperMuted,
     outline = PaperLine,
-    error = Color(0xFFC0392B),
+    error = Danger,
 )
 
 /** Compact, dense typography so more of the document fits on a phone screen. */
@@ -84,7 +98,7 @@ data class Palette(
 )
 
 val LocalPalette = staticCompositionLocalOf {
-    Palette(false, Ink, Slate, Card, CardHigh, Line, Color.White, Muted, Coral, Color.White)
+    Palette(false, Ink, Slate, Card, CardHigh, Line, TextMain, Muted, Accent, Color.White)
 }
 
 val LocalLang = staticCompositionLocalOf { Lang.AR }
@@ -94,14 +108,14 @@ fun QirtasTheme(paperTheme: Boolean, content: @Composable () -> Unit) {
     val palette = if (paperTheme) {
         Palette(
             dark = false,
-            bg = Sand,
-            surface = PaperCard,
-            card = Color(0xFFF4EFE6),
-            cardHigh = Color(0xFFEDE6DA),
+            bg = PaperBg,
+            surface = PaperChrome,
+            card = PaperCard,
+            cardHigh = PaperCardHigh,
             line = PaperLine,
-            text = Color(0xFF1A1A1E),
-            muted = MutedPaper,
-            accent = Coral,
+            text = PaperText,
+            muted = PaperMuted,
+            accent = Accent,
             onAccent = Color.White,
         )
     } else {
@@ -112,9 +126,9 @@ fun QirtasTheme(paperTheme: Boolean, content: @Composable () -> Unit) {
             card = Card,
             cardHigh = CardHigh,
             line = Line,
-            text = Color(0xFFF1F1F4),
+            text = TextMain,
             muted = Muted,
-            accent = Coral,
+            accent = Accent,
             onAccent = Color.White,
         )
     }

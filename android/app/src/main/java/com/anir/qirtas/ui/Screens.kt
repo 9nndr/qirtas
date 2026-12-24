@@ -135,12 +135,6 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
                         style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
                         color = palette.text,
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = state.t("tagline"),
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = palette.muted,
-                    )
                 }
                 TextButton(onClick = { state.screen = Screen.Settings }) {
                     Icon(
@@ -281,6 +275,10 @@ fun AllToolsScreen(state: AppState, onTool: (String) -> Unit) {
     val palette = LocalPalette.current
     var query by remember { mutableStateOf(state.toolsFilter) }
     var category by remember { mutableStateOf(state.toolCategory) }
+
+    androidx.activity.compose.BackHandler(enabled = query.isNotEmpty() || category != "all") {
+        if (query.isNotEmpty()) query = "" else category = "all"
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
         AppBar(title = state.t("all_tools"), onBack = { state.screen = Screen.Home }) {
@@ -521,10 +519,32 @@ fun SettingsScreen(state: AppState) {
                 }
             }
 
+            item { SectionLabel(state.t("cli_console")) }
+            item {
+                GroupCard {
+                    SettingRow(
+                        title = state.t("cli_console"),
+                        subtitle = state.t("cli_hint"),
+                        onClick = { state.screen = Screen.Console },
+                    ) { Chevron() }
+                }
+            }
+
+            item { SectionLabel(state.t("mcp_server")) }
+            item {
+                GroupCard {
+                    SettingRow(
+                        title = state.t("mcp_server"),
+                        subtitle = if (com.anir.qirtas.mcp.McpServer.running) state.t("mcp_on") else state.t("mcp_off"),
+                        onClick = { state.screen = Screen.Mcp },
+                    ) { Chevron() }
+                }
+            }
+
             item { SectionLabel(state.t("version")) }
             item {
                 GroupCard {
-                    SettingRow(title = state.t("app_name"), subtitle = state.t("tagline")) {
+                    SettingRow(title = state.t("app_name"), subtitle = state.t("version")) {
                         Text(
                             text = Updater.currentVersion(),
                             color = palette.muted,
