@@ -1,7 +1,11 @@
 name: tool walk
 
-# The slow walk over all 34 tools, one by one, with a report. Run it by hand; it is not part of
-# the release path because it needs the emulator for much longer than a normal build.
+# The slow walk over all 34 tools: each one opened on a real document, filled with realistic
+# input, applied, and its result measured. Run it by hand; it is not part of the release path
+# because it needs the emulator far longer than a normal build.
+#
+# It runs on two Android versions on purpose. His phone is an Infinix X659B on Android 11, so a
+# tool that only works on 34 is not working. A failure on either one fails the run.
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +17,12 @@ on:
 jobs:
   walk:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [30, 34]
+    name: walk on Android ${{ matrix.api-level }}
     steps:
       - uses: actions/checkout@v4
 
@@ -45,6 +54,9 @@ jobs:
       - name: Build native engine for the emulator
         run: cargo ndk -t x86_64 -o android/app/src/main/jniLibs build --release -p pdf-jni
 
+      - name: Engine fixtures
+        run: cargo test --offline -p pdf-core --test fixtures
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
@@ -55,10 +67,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Walk every tool on the emulator
+      - name: Walk every tool on Android ${{ matrix.api-level }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           profile: pixel_5
@@ -73,7 +85,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tool-walk-report
+          name: tool-walk-report-api${{ matrix.api-level }}
           path: |
             tool-walk.txt
             android/app/build/reports/androidTests/connected/**
