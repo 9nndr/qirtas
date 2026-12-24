@@ -63,7 +63,7 @@ class RecentsUiTest {
         state.screen = Screen.Home
         rule.waitForIdle()
         rule.onNodeWithTag("recent_0").assertExists()
-        rule.onNodeWithTag("recentMost").assertExists()
+        rule.onNodeWithText("Most recent", substring = true).assertExists()
         rule.onNodeWithText("Page 9", substring = true).assertExists()
 
         // A fresh state, as after the app is closed and started again.
