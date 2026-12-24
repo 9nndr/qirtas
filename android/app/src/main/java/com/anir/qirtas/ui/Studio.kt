@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Highlight
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.ViewStream
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -76,6 +76,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.anir.qirtas.data.Files
 import com.anir.qirtas.data.Prefs
@@ -96,6 +97,8 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     val palette = LocalPalette.current
     val doc = state.doc
     val context = LocalContext.current
+    // Arrows follow the reading direction: in Arabic "previous" is on the right.
+    val rtl = LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
 
     if (doc == null) {
         Column(
@@ -224,7 +227,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                 onClick = { jumpOpen = true },
                 modifier = Modifier.testTag("jumpButton"),
             ) {
-                Icon(Icons.Rounded.MenuBook, contentDescription = state.t("jump_page"), tint = palette.text)
+                Icon(Icons.Rounded.Numbers, contentDescription = state.t("jump_page"), tint = palette.text)
             }
             IconButton(onClick = { saveCopy() }) {
                 Icon(Icons.Rounded.Save, contentDescription = state.t("save_as"), tint = palette.text)
@@ -505,7 +508,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                     modifier = Modifier.size(40.dp).testTag("prevPage"),
                 ) {
                     Text(
-                        "‹",
+                        if (rtl) "›" else "‹",
                         color = if (state.page > 1) palette.text else palette.muted.copy(alpha = 0.4f),
                         style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
                     )
@@ -533,7 +536,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                     modifier = Modifier.size(40.dp).testTag("nextPage"),
                 ) {
                     Text(
-                        "›",
+                        if (rtl) "‹" else "›",
                         color = if (state.page < doc.pageCount) palette.text else palette.muted.copy(alpha = 0.4f),
                         style = androidx.compose.material3.MaterialTheme.typography.headlineMedium,
                     )

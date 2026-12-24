@@ -109,7 +109,11 @@ fun ConsoleScreen(state: AppState) {
         Text(
             text = output,
             color = palette.text,
-            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+            // Command output is always left to right, even in an Arabic interface.
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
+                textDirection = androidx.compose.ui.text.style.TextDirection.Ltr,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+            ),
             fontFamily = FontFamily.Monospace,
             modifier = Modifier
                 .fillMaxSize()

@@ -28,7 +28,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -192,7 +192,7 @@ fun OrganizeScreen(state: AppState) {
                 onClick = { jumpOpen = true },
                 modifier = Modifier.testTag("organizeJump"),
             ) {
-                Icon(Icons.Rounded.MenuBook, contentDescription = state.t("jump_page"), tint = palette.text)
+                Icon(Icons.Rounded.Numbers, contentDescription = state.t("jump_page"), tint = palette.text)
             }
         }
 

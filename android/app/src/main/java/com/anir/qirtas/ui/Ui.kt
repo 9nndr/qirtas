@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,7 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -47,6 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
+/** One shape and one height for every button in the app. */
+val ButtonShape = RoundedCornerShape(11.dp)
+val ButtonHeight = 44.dp
+
 @Composable
 fun AppBar(
     title: String,
@@ -64,7 +70,7 @@ fun AppBar(
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ArrowBack, contentDescription = null, tint = palette.text)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = palette.text)
             }
         } else {
             Spacer(Modifier.width(Space.sm))
@@ -163,9 +169,10 @@ fun ToolTile(icon: ImageVector, title: String, tag: String? = null, onClick: () 
 @Composable
 fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(11.dp)
+    val shape = ButtonShape
     Box(
         modifier = modifier
+            .defaultMinSize(minHeight = ButtonHeight)
             .clip(shape)
             .background(if (enabled) palette.accent else palette.cardHigh)
             .clickable(enabled = enabled) { onClick() }
@@ -177,6 +184,8 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
             color = if (enabled) palette.onAccent else palette.muted,
             style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
         )
     }
 }
@@ -184,9 +193,10 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
 @Composable
 fun GhostButton(text: String, modifier: Modifier = Modifier, tint: Color? = null, onClick: () -> Unit) {
     val palette = LocalPalette.current
-    val shape = RoundedCornerShape(11.dp)
+    val shape = ButtonShape
     Box(
         modifier = modifier
+            .defaultMinSize(minHeight = ButtonHeight)
             .clip(shape)
             .border(BorderStroke(1.dp, palette.line), shape)
             .clickable { onClick() }
@@ -197,6 +207,8 @@ fun GhostButton(text: String, modifier: Modifier = Modifier, tint: Color? = null
             text = text,
             color = tint ?: palette.text,
             style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2,
         )
     }
 }
@@ -401,11 +413,12 @@ fun SettingRow(
 @Composable
 fun Chevron() {
     val palette = LocalPalette.current
+    // Auto-mirrored: points to the trailing edge, which is the left in Arabic.
     Icon(
-        Icons.Rounded.ArrowBack,
+        Icons.AutoMirrored.Rounded.ArrowForward,
         contentDescription = null,
         tint = palette.muted,
-        modifier = Modifier.size(15.dp).rotate(180f),
+        modifier = Modifier.size(15.dp),
     )
 }
 
