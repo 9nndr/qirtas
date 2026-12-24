@@ -113,6 +113,10 @@ object Engine {
         return payload
     }
 
+    /** A missing metadata value is absent, not the four letters "null". */
+    private fun metaString(data: JSONObject, key: String): String? =
+        if (data.isNull(key)) null else data.optString(key).ifBlank { null }
+
     fun raw(op: String, args: JSONObject): JSONObject =
         envelope(op, args).optJSONObject("data") ?: JSONObject()
 
@@ -143,10 +147,10 @@ object Engine {
             version = d.optString("pdf_version"),
             pageCount = d.optInt("page_count"),
             encrypted = d.optBoolean("encrypted"),
-            title = d.optString("title").ifBlank { null },
-            author = d.optString("author").ifBlank { null },
-            subject = d.optString("subject").ifBlank { null },
-            creator = d.optString("creator").ifBlank { null },
+            title = metaString(d, "title"),
+            author = metaString(d, "author"),
+            subject = metaString(d, "subject"),
+            creator = metaString(d, "creator"),
             pages = pages,
         )
     }

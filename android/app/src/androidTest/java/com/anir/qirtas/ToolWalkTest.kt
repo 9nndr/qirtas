@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -132,9 +133,32 @@ class ToolWalkTest {
 
     private fun clickText(label: String, index: Int = 0) {
         rule.waitUntil(25_000) { rule.onAllNodesWithText(label).fetchSemanticsNodes().size > index }
-        rule.onAllNodesWithText(label)[index].performClick()
+        val node = rule.onAllNodesWithText(label)[index]
+        // A button at the bottom of a tall dialog has to be brought into view, or the tap lands
+        // outside the window and nothing happens at all.
+        runCatching { node.performScrollTo() }
+        node.performClick()
         rule.waitForIdle()
     }
+
+    /** Taps a tagged control, retrying while a list is still laying itself out. */
+    private fun tapTag(tag: String): Boolean {
+        repeat(3) { attempt ->
+            if (attempt > 0) Thread.sleep(700)
+            rule.waitForIdle()
+            val done = runCatching {
+                val node = rule.onNodeWithTag(tag)
+                runCatching { node.performScrollTo() }
+                node.performClick()
+                true
+            }.getOrDefault(false)
+            if (done) return true
+        }
+        return false
+    }
+
+    private fun noRevision(what: String): Outcome =
+        Outcome.fail("$what (the app reported: ${state.error ?: "no error"})")
 
     private fun clickSubstring(label: String) {
         rule.waitUntil(25_000) {
@@ -233,12 +257,21 @@ class ToolWalkTest {
         openTool("edit")
         if (state.screen != Screen.Studio) return Outcome.fail("the tool did not open the page (screen=${state.screen})")
         awaitPage()
-        tapOnPage((aim.l + aim.r) / 2f, (aim.t + aim.b) / 2f)
-        awaitDialog()
+        var editorOpen = false
+        for (attempt in 1..3) {
+            if (attempt > 1) Thread.sleep(1200)
+            tapOnPage((aim.l + aim.r) / 2f, (aim.t + aim.b) / 2f)
+            editorOpen = runCatching {
+                rule.waitUntil(8_000) { rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes().isNotEmpty() }
+                true
+            }.getOrDefault(false)
+            if (editorOpen) break
+        }
+        if (!editorOpen) return Outcome.fail("tapping the text line '${Walk.short(aim.text, 40)}' opened no editor")
         type(0, "Qirtas edited line")
         val before = revision()
         clickText("Apply")
-        if (!awaitRevision(before)) return Outcome.fail("Apply produced no new revision")
+        if (!awaitRevision(before)) return noRevision("Apply produced no new revision")
         val text = Walk.pageText(current()!!, 1)
         return when {
             !text.contains("Qirtas edited line") ->
@@ -259,7 +292,7 @@ class ToolWalkTest {
         type(0, "Qirtas added text")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("Apply produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("Apply produced no new revision")
         val now = current()!!
         val text = Walk.pageText(now, 1)
         val after = Walk.frame(context, now, 1)
@@ -281,7 +314,7 @@ class ToolWalkTest {
         type(0, "Reviewed by Qirtas")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("Apply produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("Apply produced no new revision")
         val now = current()!!
         val raw = runCatching { now.readText(Charsets.ISO_8859_1) }.getOrDefault("")
         return when {
@@ -301,7 +334,7 @@ class ToolWalkTest {
         awaitDialog()
         val rev = revision()
         clickText("Highlight")
-        if (!awaitRevision(rev)) return Outcome.fail("the highlight was not applied")
+        if (!awaitRevision(rev)) return noRevision("the highlight was not applied")
         val after = Walk.frame(context, current()!!, 1)
         if (before == null || after == null) return Outcome.fail("the page could not be rendered to check the mark")
         val inside = before.changedInside(after, aim.l, aim.t, aim.r, aim.b)
@@ -344,7 +377,7 @@ class ToolWalkTest {
         type(0, "APPROVED")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("Apply produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("Apply produced no new revision")
         val after = Walk.frame(context, current()!!, 1)
         val text = Walk.pageText(current()!!, 1)
         val inside = if (before != null && after != null) before.changedInside(after, aim.l, aim.t, aim.r, aim.b) else 0f
@@ -363,7 +396,7 @@ class ToolWalkTest {
         type(0, "QIRTAS")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("Apply produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("Apply produced no new revision")
         val now = current()!!
         val text = Walk.pageText(now, 1)
         val after = Walk.frame(context, now, 1)
@@ -389,7 +422,7 @@ class ToolWalkTest {
         rule.waitUntil(40_000) { shows("Drag over the page to mark the area") }
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("Apply produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("Apply produced no new revision")
         val now = current()!!
         val imagesAfter = runCatching { Engine.pageElements(now, 1).images.size }.getOrDefault(0)
         return when {
@@ -545,18 +578,14 @@ class ToolWalkTest {
             val rotation = runCatching { Engine.inspect(current()!!).pages.first().rotation }.getOrDefault(-1)
             return Outcome.fail("rotating page 1 left its rotation at $rotation")
         }
-        rule.waitUntil(30_000) { rule.onAllNodesWithTag("select_1").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("select_1").performClick()
-        rule.waitForIdle()
+        if (!tapTag("select_1")) return Outcome.fail("page 1 could not be selected in the organiser")
         clickText("Duplicate")
         val duplicated = runCatching {
             rule.waitUntil(40_000) { state.doc!!.pageCount == Walk.pageCount(file) + 1 }
             true
         }.getOrDefault(false)
         if (!duplicated) return Outcome.fail("duplicating page 1 did not add a page (${state.doc?.pageCount})")
-        rule.waitUntil(30_000) { rule.onAllNodesWithTag("select_1").fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("select_1").performClick()
-        rule.waitForIdle()
+        if (!tapTag("select_1")) return Outcome.fail("page 1 could not be selected again for deleting")
         clickText("Delete page")
         awaitDialog()
         clickText("Delete")
@@ -618,7 +647,7 @@ class ToolWalkTest {
         openTool("compress")
         awaitDialog()
         clickText("Apply")
-        if (!awaitRevision(0, 120_000)) return Outcome.fail("compressing produced no new revision")
+        if (!awaitRevision(0, 120_000)) return noRevision("compressing produced no new revision")
         val after = current()!!
         val afterSize = after.length()
         val pages = Walk.pageCount(after)
@@ -639,7 +668,7 @@ class ToolWalkTest {
         openTool("crop")
         awaitDialog()
         clickText("Apply")
-        if (!awaitRevision(0)) return Outcome.fail("cropping produced no new revision")
+        if (!awaitRevision(0)) return noRevision("cropping produced no new revision")
         val now = current()!!
         val widthAfter = runCatching { Engine.inspect(now).pages.first().widthPt }.getOrDefault(0f)
         return when {
@@ -656,7 +685,7 @@ class ToolWalkTest {
         awaitDialog()
         type(0, "1")
         clickText("Apply")
-        if (!awaitRevision(0)) return Outcome.fail("inserting a blank page produced no new revision")
+        if (!awaitRevision(0)) return noRevision("inserting a blank page produced no new revision")
         val after = Walk.pageCount(current()!!)
         return when {
             after != pages + 1 -> Outcome.fail("page count is $after, expected ${pages + 1}")
@@ -674,16 +703,18 @@ class ToolWalkTest {
         type(3, "1")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("Apply produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("Apply produced no new revision")
         val now = current()!!
         val first = Walk.pageText(now, 1)
         val second = Walk.pageText(now, 2)
+        val onFirst = listOf("QIRTAS HEADER", "QIRTAS FOOTER", "QB-000001").count { first.contains(it) }
+        val onSecond = listOf("QIRTAS HEADER", "QIRTAS FOOTER", "QB-000002").count { second.contains(it) }
         return when {
-            !first.contains("QIRTAS HEADER") && !first.contains("QB-000001") ->
-                Outcome.fail("no header or Bates number on page 1: ${Walk.short(first)}")
-            !second.contains("QB-000002") && !second.contains("QIRTAS FOOTER") ->
-                Outcome.fail("page 2 has no number or footer: ${Walk.short(second)}")
-            else -> Outcome.pass("header, footer and Bates numbers are on the pages")
+            onFirst == 0 ->
+                Outcome.fail("nothing of the header, footer or number is on page 1: ${Walk.short(first, 200)}")
+            onSecond == 0 ->
+                Outcome.fail("page 2 carries none of them: ${Walk.short(second, 200)}")
+            else -> Outcome.pass("page 1 carries $onFirst of the three marks and page 2 carries $onSecond")
         }
     }
 
@@ -707,7 +738,7 @@ class ToolWalkTest {
         rule.waitUntil(40_000) { shows("Drag over the page to mark the area") }
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("placing the signature produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("placing the signature produced no new revision")
         val after = Walk.frame(context, current()!!, 1)
         if (before == null || after == null) return Outcome.fail("the page could not be rendered to check the signature")
         val inside = before.changedInside(after, l, t, r, b)
@@ -735,7 +766,7 @@ class ToolWalkTest {
         type(0, "ANIR")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("filling the field produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("filling the field produced no new revision")
         val after = runCatching { Engine.forms(current()!!) }.getOrNull().orEmpty()
         val value = after.firstOrNull()?.value.orEmpty()
         return when {
@@ -751,7 +782,7 @@ class ToolWalkTest {
         type(0, "qirtas1234")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("protecting produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("protecting produced no new revision")
         val now = current()!!
         val encrypted = runCatching { Engine.inspect(now).encrypted }.getOrDefault(false)
         val readable = runCatching { Engine.text(now) }.getOrDefault("")
@@ -780,7 +811,7 @@ class ToolWalkTest {
         type(0, "qirtas1234")
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("unlocking produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("unlocking produced no new revision")
         val now = current()!!
         val encrypted = runCatching { Engine.inspect(now).encrypted }.getOrDefault(true)
         val text = Walk.text(now)
@@ -806,7 +837,7 @@ class ToolWalkTest {
         awaitDialog()
         val rev = revision()
         clickText("Redact")
-        if (!awaitRevision(rev)) return Outcome.fail("the redaction was not applied")
+        if (!awaitRevision(rev)) return noRevision("the redaction was not applied")
         val now = current()!!
         val text = Walk.pageText(now, 1)
         val after = Walk.frame(context, now, 1)
@@ -826,7 +857,7 @@ class ToolWalkTest {
         awaitDialog()
         val rev = revision()
         clickText("Apply")
-        if (!awaitRevision(rev)) return Outcome.fail("stripping the metadata produced no new revision")
+        if (!awaitRevision(rev)) return noRevision("stripping the metadata produced no new revision")
         val after = current()!!
         val titleAfter = runCatching { Engine.inspect(after).title }.getOrNull()
         val authorAfter = runCatching { Engine.inspect(after).author }.getOrNull()

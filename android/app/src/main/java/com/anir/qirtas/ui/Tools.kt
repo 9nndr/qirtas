@@ -380,7 +380,7 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
                 if (items.isNullOrEmpty()) {
                     Text(state.t("no_matches"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                 } else {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Column {
                         items.forEach { b ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = Space.xs)) {
                                 Text(
@@ -409,7 +409,6 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
                     text = content?.take(4000) ?: "",
                     color = palette.text,
                     style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
                 Spacer(Modifier.height(Space.sm))
                 PrimaryButton(state.t("share")) {
@@ -450,7 +449,7 @@ fun FormTool(state: AppState, toolId: String, onClose: () -> Unit) {
                 if (list.isNullOrEmpty()) {
                     Text(state.t("no_matches"), color = palette.muted, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                 } else {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Column {
                         list.forEach { f ->
                             Field(
                                 label = f.name + if (f.readOnly) " (${state.t("read_only")})" else "",
