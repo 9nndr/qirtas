@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -73,7 +74,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Root(state: AppState) {
     val palette = LocalPalette.current
-    Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.bg)
+            .safeDrawingPadding(),
+    ) {
         var activeTool by remember { mutableStateOf<String?>(null) }
         val openPicker = com.anir.qirtas.ui.rememberFilePicker(state) { file ->
             state.openNew(file, Files.displayName(file))

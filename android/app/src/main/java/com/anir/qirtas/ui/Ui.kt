@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -55,7 +58,8 @@ fun AppBar(
         modifier = Modifier
             .fillMaxWidth()
             .background(palette.bg)
-            .padding(horizontal = Space.sm, vertical = Space.xs),
+            .height(52.dp)
+            .padding(horizontal = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -123,29 +127,35 @@ fun ToolTile(icon: ImageVector, title: String, tag: String? = null, onClick: () 
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
             .clip(shape)
             .background(palette.card)
             .border(BorderStroke(1.dp, palette.line), shape)
             .clickable { onClick() }
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .padding(Space.md),
-        verticalArrangement = Arrangement.spacedBy(Space.sm),
+            .padding(horizontal = Space.xs, vertical = Space.sm),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(30.dp)
+                .size(28.dp)
                 .clip(RoundedCornerShape(9.dp))
                 .background(palette.accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(17.dp))
+            Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
         }
+        Spacer(Modifier.height(Space.xs + 1.dp))
         Text(
             text = title,
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
             color = palette.text,
             maxLines = 2,
+            minLines = 2,
             overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }
@@ -273,6 +283,7 @@ fun ToolDialog(title: String, onDismiss: () -> Unit, content: @Composable androi
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
+                .imePadding()
                 .clip(RoundedCornerShape(18.dp))
                 .background(palette.surface)
                 .border(BorderStroke(1.dp, palette.line), RoundedCornerShape(18.dp))
@@ -344,4 +355,66 @@ fun EmptyState(text: String, action: (@Composable () -> Unit)? = null) {
             action()
         }
     }
+}
+
+@Composable
+fun SettingRow(
+    title: String,
+    subtitle: String? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: @Composable () -> Unit = {},
+) {
+    val palette = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+            .padding(horizontal = Space.lg, vertical = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = palette.text,
+                style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = palette.muted,
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(Space.sm))
+        trailing()
+    }
+}
+
+@Composable
+fun Chevron() {
+    val palette = LocalPalette.current
+    Icon(
+        Icons.Rounded.ArrowBack,
+        contentDescription = null,
+        tint = palette.muted,
+        modifier = Modifier.size(15.dp).rotate(180f),
+    )
+}
+
+@Composable
+fun GroupCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val palette = LocalPalette.current
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(palette.card)
+            .border(BorderStroke(1.dp, palette.line), shape),
+        content = content,
+    )
 }

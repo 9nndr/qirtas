@@ -173,10 +173,21 @@ object I18n {
         "mode_note" to "Note",
         "sanitize_hint" to "Strips the /Info dictionary and the XMP metadata stream from the file.",
         "tool_hint" to "This tool works on the open document.",
+        "appearance" to "Appearance",
+        "language_current" to "Interface language",
+        "update_checking" to "Checking…",
+        "update_failed" to "Could not reach the update service. Check your connection and try again.",
+        "download" to "Download",
+        "engine_ok" to "All engine operations passed",
+        "engine_running" to "Running…",
+        "engine_failed" to "Some engine operations failed",
+        "recent_empty" to "Documents you open will appear here",
+        "open_hint" to "Open a PDF to start working on it",
+        "quick_start" to "Start",
     )
 
     private val ar = mapOf(
-        "app_name" to "قرطاس",
+        "app_name" to "Qirtas",
         "tagline" to "استوديو PDF بدون إنترنت",
         "hero" to "تحب تعمل إيه في المستند ده؟",
         "open_file" to "افتح ملف",
@@ -322,6 +333,17 @@ object I18n {
         "mode_note" to "ملاحظة",
         "sanitize_hint" to "بيشيل قاموس /Info وبيانات XMP المخفية من الملف.",
         "tool_hint" to "الأداة دي بتشتغل على المستند المفتوح.",
+        "appearance" to "المظهر",
+        "language_current" to "لغة الواجهة",
+        "update_checking" to "بيتحقق…",
+        "update_failed" to "مش قادر أوصل لخدمة التحديثات. اتأكد من النت وجرّب تاني.",
+        "download" to "تنزيل",
+        "engine_ok" to "كل عمليات المحرك نجحت",
+        "engine_running" to "بيشتغل…",
+        "engine_failed" to "فيه عمليات في المحرك فشلت",
+        "recent_empty" to "الملفات اللي هتفتحها هتظهر هنا",
+        "open_hint" to "افتح ملف PDF وابدأ الشغل عليه",
+        "quick_start" to "ابدأ",
     )
 
     /** Chrome strings the ten shipped languages already had, kept as they were. */
