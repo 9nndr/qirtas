@@ -166,20 +166,6 @@ jobs:
             ls -l home.png ui.xml logcat.txt
             exit $RESULT
 
-      - name: Pull screenshots from the emulator
-        if: always()
-        run: |
-          mkdir -p shots
-          adb pull /sdcard/Android/data/com.anir.qirtas/files/shots shots || true
-          find shots -name "*.png" -exec ls -l {} \;
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: shots/**
-          if-no-files-found: ignore
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:

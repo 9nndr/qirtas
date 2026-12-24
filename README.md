@@ -1,5 +1,19 @@
 # Qirtas — قرطاس
 
+<p align="center">
+  <img src="docs/screenshots/icon.png" width="96" height="96" alt="Paperbat icon">
+</p>
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/01-home-empty.jpg" width="180" alt="Home screen">
+  <img src="docs/screenshots/02-home-recent.jpg" width="180" alt="Home with a recent document">
+  <img src="docs/screenshots/03-tools.jpg" width="180" alt="Tools list with the open document">
+  <img src="docs/screenshots/04-settings.jpg" width="180" alt="Settings">
+</p>
+
+
 Offline PDF studio for Android. Everything happens on the phone: no account, no upload, no network
 call except the update check you trigger yourself.
 

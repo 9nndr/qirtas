@@ -52,6 +52,10 @@ import androidx.compose.ui.window.DialogProperties
 /** One shape and one height for every button in the app. */
 val ButtonShape = RoundedCornerShape(11.dp)
 val ButtonHeight = 44.dp
+/** One height for every single-line control: search field, chips, segmented control. */
+val ControlHeight = 44.dp
+/** One height for every tappable settings row. */
+val RowHeight = 56.dp
 
 @Composable
 fun AppBar(
@@ -93,7 +97,7 @@ typealias RowScopeContent = @Composable androidx.compose.foundation.layout.RowSc
 fun SectionLabel(text: String, trailing: String? = null) {
     val palette = LocalPalette.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = Space.lg, bottom = Space.sm),
+        modifier = Modifier.fillMaxWidth().padding(top = Space.lg, bottom = Space.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -146,14 +150,14 @@ fun ToolTile(icon: ImageVector, title: String, tag: String? = null, onClick: () 
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(9.dp))
+                .size(38.dp)
+                .clip(RoundedCornerShape(11.dp))
                 .background(palette.accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+            Icon(icon, contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
         }
-        Spacer(Modifier.height(Space.xs + 1.dp))
+        Spacer(Modifier.height(Space.xs + 2.dp))
         Text(
             text = title,
             style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
@@ -245,15 +249,15 @@ fun ChoiceRow(options: List<Pair<String, String>>, selected: String, onSelect: (
     Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), modifier = Modifier.fillMaxWidth()) {
         options.forEach { (id, label) ->
             val active = id == selected
-            val shape = RoundedCornerShape(9.dp)
+            val shape = ButtonShape
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .height(ControlHeight)
                     .clip(shape)
                     .background(if (active) palette.accent.copy(alpha = 0.16f) else palette.card)
                     .border(BorderStroke(1.dp, if (active) palette.accent else palette.line), shape)
-                    .clickable { onSelect(id) }
-                    .padding(vertical = Space.sm),
+                    .clickable { onSelect(id) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -385,8 +389,9 @@ fun SettingRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = RowHeight)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = Space.lg, vertical = Space.md),
+            .padding(horizontal = Space.lg, vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

@@ -13,6 +13,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -150,18 +153,30 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(palette.bg),
-        contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.md),
+        contentPadding = PaddingValues(
+            start = Space.lg,
+            end = Space.lg,
+            top = Space.md,
+            bottom = Space.xl + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+        ),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = state.t("app_name"),
-                        style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
-                        color = palette.text,
-                    )
-                }
-                TextButton(onClick = { state.screen = Screen.Settings }) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = state.t("app_name"),
+                    modifier = Modifier.weight(1f),
+                    style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                    color = palette.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(
+                    onClick = { state.screen = Screen.Settings },
+                    modifier = Modifier.testTag("settingsButton"),
+                ) {
                     Icon(
                         Icons.Rounded.Settings,
                         contentDescription = state.t("settings"),
@@ -491,13 +506,19 @@ fun SettingsScreen(state: AppState) {
 
     Column(modifier = Modifier.fillMaxSize().background(palette.bg)) {
         AppBar(title = state.t("settings"), onBack = { state.screen = Screen.Home })
-        LazyColumn(contentPadding = PaddingValues(horizontal = Space.md, vertical = Space.md)) {
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = Space.md,
+                end = Space.md,
+                top = Space.md,
+                bottom = Space.xl + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            ),
+        ) {
 
             item { SectionLabel(state.t("appearance")) }
             item {
                 GroupCard {
-                    SettingRow(title = state.t("theme"), subtitle = null) {}
-                    Box(modifier = Modifier.padding(start = Space.lg, end = Space.lg, bottom = Space.md)) {
+                    Box(modifier = Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm, bottom = Space.sm)) {
                         ChoiceRow(
                             options = listOf("dark" to state.t("dark"), "paper" to state.t("paper")),
                             selected = if (state.paper) "paper" else "dark",
@@ -519,6 +540,13 @@ fun SettingsScreen(state: AppState) {
                                 state.invert = it
                                 com.anir.qirtas.data.Prefs.invertPaper = it
                             },
+                            colors = androidx.compose.material3.SwitchDefaults.colors(
+                                checkedThumbColor = palette.onAccent,
+                                checkedTrackColor = palette.accent,
+                                uncheckedThumbColor = palette.muted,
+                                uncheckedTrackColor = palette.cardHigh,
+                                uncheckedBorderColor = palette.line,
+                            ),
                         )
                     }
                 }
