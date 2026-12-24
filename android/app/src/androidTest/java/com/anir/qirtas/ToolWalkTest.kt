@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.click
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.content.FileProvider
+import androidx.test.espresso.Espresso
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers
@@ -147,7 +150,9 @@ class ToolWalkTest {
             if (attempt > 0) Thread.sleep(700)
             rule.waitForIdle()
             val done = runCatching {
-                val node = rule.onNodeWithTag(tag)
+                val nodes = rule.onAllNodesWithTag(tag)
+                nodes.fetchSemanticsNodes()
+                val node = nodes[0]
                 runCatching { node.performScrollTo() }
                 node.performClick()
                 true
@@ -157,8 +162,13 @@ class ToolWalkTest {
         return false
     }
 
-    private fun noRevision(what: String): Outcome =
-        Outcome.fail("$what (the app reported: ${state.error ?: "no error"})")
+    private fun noRevision(what: String): Outcome {
+        val stillOpen = runCatching { shows("Apply") }.getOrDefault(false)
+        return Outcome.fail(
+            "$what (app error: ${state.error ?: "none"}; screen: ${state.screen}; " +
+                "dialog still open: $stillOpen; message: ${state.message ?: "none"})",
+        )
+    }
 
     private fun clickSubstring(label: String) {
         rule.waitUntil(25_000) {
@@ -176,6 +186,9 @@ class ToolWalkTest {
         rule.waitUntil(15_000) { fields.fetchSemanticsNodes().size > index }
         if (clear) runCatching { fields[index].performTextClearance() }
         fields[index].performTextInput(value)
+        rule.waitForIdle()
+        // The keyboard covers the bottom of the dialog; put it away so the button is reachable.
+        runCatching { Espresso.closeSoftKeyboard() }
         rule.waitForIdle()
     }
 
@@ -195,20 +208,28 @@ class ToolWalkTest {
             sample,
             File(File(context.cacheDir, "walk/cases").apply { mkdirs() }, "${counter++}_$toolId.pdf"),
         )
-        state.doc = null
-        state.openPath(file.absolutePath)
-        state.page = 1
-        state.forgetPages()
-        state.screen = Screen.Studio
+        onUi {
+            state.doc = null
+            state.openPath(file.absolutePath)
+            state.page = 1
+            state.forgetPages()
+            state.screen = Screen.Studio
+        }
         awaitPage()
         return file
     }
 
     private fun openTool(toolId: String) {
-        state.screen = Screen.Tools
+        onUi { state.screen = Screen.Tools }
         rule.waitUntil(30_000) { rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_$toolId"))
         rule.onNodeWithTag("tool_$toolId").performClick()
+        rule.waitForIdle()
+    }
+
+    /** The app's state belongs to the UI thread; touching it from the test thread is a data race. */
+    private fun onUi(block: () -> Unit) {
+        rule.runOnUiThread { block() }
         rule.waitForIdle()
     }
 
@@ -638,10 +659,12 @@ class ToolWalkTest {
     private fun caseCompress(): Outcome {
         closeEverything()
         val file = Walk.copy(heavy, File(context.cacheDir, "walk/cases/compress_${counter++}.pdf"))
-        state.doc = null
-        state.openPath(file.absolutePath)
-        state.forgetPages()
-        state.screen = Screen.Studio
+        onUi {
+            state.doc = null
+            state.openPath(file.absolutePath)
+            state.forgetPages()
+            state.screen = Screen.Studio
+        }
         awaitPage()
         val beforeSize = file.length()
         openTool("compress")
@@ -756,10 +779,12 @@ class ToolWalkTest {
         }
         if (fields.isEmpty()) return Outcome.skip("the form fixture lists no fields")
         closeEverything()
-        state.doc = null
-        state.openPath(fixture.absolutePath)
-        state.forgetPages()
-        state.screen = Screen.Studio
+        onUi {
+            state.doc = null
+            state.openPath(fixture.absolutePath)
+            state.forgetPages()
+            state.screen = Screen.Studio
+        }
         awaitPage()
         openTool("forms")
         awaitDialog()
@@ -800,10 +825,12 @@ class ToolWalkTest {
         // The protected revision is already the open document; opening it again would only fail
         // to render, since the app has no password to give it.
         if (state.doc?.current?.absolutePath != locked.absolutePath) {
-            state.doc = null
-            state.openPath(locked.absolutePath)
-            state.forgetPages()
-            state.screen = Screen.Studio
+            onUi {
+                state.doc = null
+                state.openPath(locked.absolutePath)
+                state.forgetPages()
+                state.screen = Screen.Studio
+            }
             runCatching { awaitPage(30_000) }
         }
         openTool("unlock")
@@ -915,10 +942,12 @@ class ToolWalkTest {
         }
         if (marks.isEmpty()) return Outcome.skip("the bookmark fixture has no outline")
         closeEverything()
-        state.doc = null
-        state.openPath(fixture.absolutePath)
-        state.forgetPages()
-        state.screen = Screen.Studio
+        onUi {
+            state.doc = null
+            state.openPath(fixture.absolutePath)
+            state.forgetPages()
+            state.screen = Screen.Studio
+        }
         awaitPage()
         openTool("bookmarks")
         awaitDialog()
@@ -974,6 +1003,17 @@ class ToolWalkTest {
             !showsPages -> Outcome.fail("the summary does not show the page count (${expected.pages})")
             expected.words <= 0 -> Outcome.fail("the summary counted no words")
             else -> Outcome.pass("the summary shows ${expected.pages} pages and ${expected.words} words")
+        }
+    }
+
+    /** What the screen looked like when a tool failed. */
+    private fun screenshot(toolId: String) {
+        runCatching {
+            val roots = rule.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size
+            if (roots == 0) return@runCatching
+            val image = rule.onAllNodes(androidx.compose.ui.test.isRoot())[roots - 1].captureToImage()
+            val file = File(File(context.filesDir, "walk").apply { mkdirs() }, "walk-$toolId.png")
+            file.outputStream().use { image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }
         }
     }
 
@@ -1034,6 +1074,7 @@ class ToolWalkTest {
             } catch (t: Throwable) {
                 Outcome.fail(t.message?.lineSequence()?.firstOrNull() ?: t.toString())
             }
+            if (outcome.verdict == "FAIL") screenshot(id)
             runCatching { closeEverything() }
             report += "${id.padEnd(17)} ${outcome.verdict}  ${outcome.what}"
         }
@@ -1051,6 +1092,7 @@ class ToolWalkTest {
         }
         val out = File(context.getExternalFilesDir(null) ?: context.filesDir, "tool-walk.txt")
         out.writeText(text)
+        runCatching { File(File(context.filesDir, "walk").apply { mkdirs() }, "tool-walk.txt").writeText(text) }
         println(text)
 
         val failures = report.filter { it.contains(" FAIL ") }

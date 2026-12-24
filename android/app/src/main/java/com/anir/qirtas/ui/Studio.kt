@@ -182,7 +182,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
             bitmap = cached
             rendering = false
             renderError = null
-            elements = null
+            if (mode != Mode.TEXT) elements = null
             return@LaunchedEffect
         }
         if (wantedScale > renderScale) kotlinx.coroutines.delay(200)
@@ -228,7 +228,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
         }
         renderScale = scale
         rendering = false
-        elements = null
+        if (mode != Mode.TEXT) elements = null
     }
 
     // Where he is now, kept for the recent list and for reopening the file later.
