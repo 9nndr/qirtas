@@ -58,11 +58,13 @@ class ToolsEntryTest {
         // The list says which document it is working on.
         rule.onNodeWithTag("activeDocument").assertIsDisplayed()
         rule.onNodeWithText("manual.pdf", substring = true).assertExists()
-        // And a tool from here runs on that document.
-        rule.onNodeWithTag("tool_compress").performClick()
+        // And a tool from here runs on that document rather than asking for one.
+        rule.onNodeWithTag("tool_edit").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Compress", substring = true).assertExists()
-        rule.onNodeWithTag("toolRecent_0").assertDoesNotExist()
-        state.screen = state.screen
+        rule.onNodeWithText("Open the document", substring = true).assertExists()
+        rule.onNodeWithTag("toolOpenFile").assertDoesNotExist()
+        rule.onNodeWithText("Open the document", substring = true).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("pageCounter").assertExists()
     }
 }

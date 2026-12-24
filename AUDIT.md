@@ -74,7 +74,8 @@ stops working.
 | Search field | filters the 34 tools by name; no match shows an empty-state line | on-device walkthrough |
 | Six category chips | filter to that category, "all" restores | on-device walkthrough |
 | 34 tool tiles | each opens the matching dialog | on-device walkthrough of all 34 |
-| Tile whose tool needs a document, none open | same explain-and-pick path, never a crash | on-device walkthrough |
+| Tile whose tool needs a document, none open | offers to open a file or continue a recent one, then carries on into the tool | UiSmokeTest `openingAToolWithNoDocumentOffersToOpenOne` |
+| Active-document banner | names the open document and the page it is on | ToolsEntryTest `theToolbarOpensTheToolListScopedToTheOpenDocument` |
 
 ### Studio (viewer and editor)
 
@@ -97,6 +98,8 @@ stops working.
 | Continuous list | scrolls vertically through every page, counter follows the page in view | ZoomTest `scrollingTheListMovesThePageCounter` |
 | Go to page (top bar) | opens the jump dialog on every document screen | ZoomTest `theLayoutToggleSwitchesBetweenOnePageAndContinuousAndKeepsThePlace` |
 | Organize button | opens the page organiser for this document | on-device walkthrough |
+| Tools button (top bar) | opens the tool list for the open document in one tap, not behind an overflow | ToolsEntryTest |
+| Overflow (top bar) | reading layout, save a copy, share | ZoomTest `theLayoutToggleSwitchesBetweenOnePageAndContinuousAndKeepsThePlace` |
 | Mode chips (view / text / region / draw / note) | change pointer behaviour | on-device walkthrough |
 | Tap in text mode | in-place text editor for the tapped line | on-device walkthrough |
 | Drag in region mode | area marked, then highlight / redact / stamp / image / sign | on-device walkthrough |
