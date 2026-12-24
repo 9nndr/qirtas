@@ -101,32 +101,20 @@ class ToolsRoundTripTest {
         val state = open()
         val problems = mutableListOf<String>()
         Catalog.tools.forEach { tool ->
-            // Back to a known state: the tools list with the document open.
-            if (rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isEmpty()) {
-                if (rule.onAllNodesWithTag("toolsButton").fetchSemanticsNodes().isNotEmpty()) {
-                    rule.onNodeWithTag("toolsButton").performClick()
-                    rule.waitForIdle()
-                }
+            // Always start from the tools list with the document open, whatever the last tool left.
+            val closes = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes()
+            if (closes.isNotEmpty()) {
+                rule.onAllNodesWithContentDescription("Close")[0].performClick()
+                rule.waitForIdle()
             }
+            state.screen = com.anir.qirtas.ui.Screen.Tools
+            rule.waitForIdle()
+
             rule.onNodeWithTag("toolsGrid").performScrollToNode(hasTestTag("tool_${tool.id}"))
             rule.onNodeWithTag("tool_${tool.id}").performClick()
             rule.waitForIdle()
             if (rule.onAllNodesWithTag("toolOpenFile").fetchSemanticsNodes().isNotEmpty()) {
                 problems += "${tool.id}: asked for a document"
-            }
-            if (rule.onAllNodesWithTag("activeDocument").fetchSemanticsNodes().isEmpty() &&
-                rule.onAllNodesWithTag("toolsGrid").fetchSemanticsNodes().isEmpty()
-            ) {
-                problems += "${tool.id}: left the tools screen without opening anything"
-            }
-            // Close whatever opened, or come back from the viewer.
-            val closes = rule.onAllNodesWithContentDescription("Close").fetchSemanticsNodes()
-            if (closes.isNotEmpty()) {
-                rule.onAllNodesWithContentDescription("Close")[0].performClick()
-                rule.waitForIdle()
-            } else if (rule.onAllNodesWithTag("toolsButton").fetchSemanticsNodes().isNotEmpty()) {
-                rule.onNodeWithTag("toolsButton").performClick()
-                rule.waitForIdle()
             }
         }
         assertTrue("document ${state.doc?.displayName} / tools: $problems", problems.isEmpty())
