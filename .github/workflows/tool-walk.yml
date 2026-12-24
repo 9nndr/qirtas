@@ -4,6 +4,11 @@ name: tool walk
 # the release path because it needs the emulator for much longer than a normal build.
 on:
   workflow_dispatch:
+    inputs:
+      test_class:
+        description: Test class to run
+        required: false
+        default: com.anir.qirtas.ToolWalkTest
 
 jobs:
   walk:
@@ -60,7 +65,7 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            gradle -p android connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.anir.qirtas.ToolWalkTest -Pandroid.testInstrumentationRunnerArguments.toolwalk=true
+            gradle -p android connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=${{ github.event.inputs.test_class || 'com.anir.qirtas.ToolWalkTest' }} -Pandroid.testInstrumentationRunnerArguments.toolwalk=true
             adb pull /sdcard/Android/data/com.anir.qirtas/files/tool-walk.txt tool-walk.txt || true
             cat tool-walk.txt || true
 

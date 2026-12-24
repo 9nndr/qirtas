@@ -183,7 +183,7 @@ class ToolWalkTest {
         return when {
             !changed -> "FAIL Apply did not change the document"
             !stillDrawn && hadRenderError -> "FAIL the page failed to render after the edit (error shown)"
-            !stillDrawn -> "FAIL the page was not drawn afterwards"
+            !stillDrawn -> "FAIL the page was not drawn afterwards (screen=${state.screen}, revision=${state.doc?.revision})"
             else -> "PASS document changed and the page is still drawn"
         }
     }
