@@ -120,20 +120,30 @@ class AppState(val context: Context) {
      * back shows the same page immediately instead of rendering it again.
      */
     private val pageCache = LinkedHashMap<String, android.graphics.Bitmap>()
+    private var pageCacheBytes = 0L
 
     fun cachedPage(key: String): android.graphics.Bitmap? = pageCache[key]
 
+    /**
+     * A full page bitmap at 2x is several megabytes, so the cache is bounded by memory as well as
+     * by count; an unbounded one takes the app down after a few pages.
+     */
     fun cachePage(key: String, bitmap: android.graphics.Bitmap) {
+        val bytes = bitmap.allocationByteCount.toLong().coerceAtLeast(1L)
+        pageCache[key]?.let { pageCacheBytes -= it.allocationByteCount.toLong() }
         pageCache[key] = bitmap
-        while (pageCache.size > 8) {
+        pageCacheBytes += bytes
+        while (pageCache.size > 4 || pageCacheBytes > 24L * 1024 * 1024) {
             val oldest = pageCache.keys.firstOrNull() ?: break
-            pageCache.remove(oldest)
+            if (oldest == key) break
+            pageCache.remove(oldest)?.let { pageCacheBytes -= it.allocationByteCount.toLong() }
         }
     }
 
     /** Drops cached pages for a document, after an edit changed its content. */
     fun forgetPages() {
         pageCache.clear()
+        pageCacheBytes = 0
     }
     var toolsFilter by mutableStateOf("")
     var toolCategory by mutableStateOf("all")
