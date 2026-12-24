@@ -88,6 +88,14 @@ jobs:
             awk '/tool walk, one line per tool/,/skipped [0-9]+/' logcat.txt > tool-walk-from-log.txt || true
             if [ ! -s tool-walk.txt ]; then cp tool-walk-from-log.txt tool-walk.txt 2>/dev/null || true; fi
             cat tool-walk.txt || echo "no report was written"
+            # run-as comes back empty on these images, so the audit reports are cut out of the log,
+            # where the test prints them itself. Each one starts with its file name and ends with
+            # its problem count.
+            for n in documents screens lifecycle memory arabic; do
+              awk -v s="audit-$n.txt" 'index($0,s){p=1} p{print} p&&/problems [0-9]+/{p=0}' logcat.txt \
+                | sed -E 's/^[A-Z]\/System\.out\( *[0-9]+\): //' > "walk-files/audit-$n.txt"
+            done
+            wc -l walk-files/audit-*.txt || true
 
       - name: Fail when the audit found a problem
         if: always()
@@ -100,8 +108,18 @@ jobs:
               exit 1
             fi
           else
-            echo "no audit report came off the device"
-            exit 1
+            # No file came off the device: judge by what the test printed into the log instead.
+            echo "no report file came off the device; reading the log"
+            if grep -E 'I/System\.out\( *[0-9]+\): .* FAIL ' logcat.txt; then
+              echo "the audit found a problem on Android ${{ matrix.api-level }}"
+              exit 1
+            fi
+            reports=$(grep -cE 'I/System\.out\( *[0-9]+\): problems 0' logcat.txt || true)
+            if [ "$reports" -lt 5 ]; then
+              echo "only $reports of 5 audit reports are in the log"
+              exit 1
+            fi
+            echo "all $reports audit reports are in the log and none of them failed"
           fi
 
       - name: Upload the report
