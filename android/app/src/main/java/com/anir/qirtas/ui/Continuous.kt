@@ -59,19 +59,26 @@ fun ContinuousPages(
     zoom: Float,
     panX: Float,
     fitPage: Boolean,
+    initialOffset: Int,
     onZoom: (Float) -> Unit,
     onPan: (Float) -> Unit,
+    onPosition: (page: Int, offset: Int) -> Unit,
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
     val density = LocalDensity.current
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (state.page - 1).coerceAtLeast(0))
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = (state.page - 1).coerceAtLeast(0),
+        initialFirstVisibleItemScrollOffset = initialOffset,
+    )
 
     // The counter follows whichever page is on screen.
     LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex }.collect { index ->
-            if (state.page != index + 1) state.page = index + 1
-        }
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                if (state.page != index + 1) state.page = index + 1
+                onPosition(index + 1, offset)
+            }
     }
 
     // A jump, an arrow or a switch from the paged view scrolls the list to that page.

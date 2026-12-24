@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.anir.qirtas.data.Files
 import com.anir.qirtas.data.Prefs
+import com.anir.qirtas.data.Recents
 import com.anir.qirtas.engine.Engine
 import com.anir.qirtas.engine.PageElements
 import java.io.File
@@ -121,7 +122,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     var signatureFile by remember { mutableStateOf<File?>(null) }
     var signatureDialog by remember { mutableStateOf(false) }
     var stampDialog by remember { mutableStateOf(false) }
-    var zoom by rememberSaveable { mutableStateOf(1f) }
+    var zoom by rememberSaveable { mutableStateOf(state.zoom) }
     var panX by rememberSaveable { mutableStateOf(0f) }
     var panY by rememberSaveable { mutableStateOf(0f) }
     var fitPage by rememberSaveable { mutableStateOf(false) }
@@ -129,6 +130,7 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
     var scrollMode by remember { mutableStateOf(Prefs.scrollMode) }
     var rendering by remember { mutableStateOf(true) }
     var renderScale by remember { mutableStateOf(2f) }
+    var thumbPath by remember { mutableStateOf<String?>(null) }
     var jumpOpen by remember { mutableStateOf(false) }
     val picker = rememberImagePicker(state) { file -> signatureFile = file; mode = Mode.REGION; regionAction = RegionAction.SIGNATURE }
     val saveCopy = rememberSaver(state, doc.displayName) { name -> state.done("${state.t("saved_to")} $name") }
@@ -159,10 +161,19 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                 BitmapFactory.decodeFile(out.absolutePath)
             }.getOrNull()
         }
-        if (frame != null) bitmap = frame
+        if (frame != null) {
+            bitmap = frame
+            // A small copy of the page he stopped on, for the recent list.
+            thumbPath = Recents.writeThumb(context, state.openedPath ?: doc.current.absolutePath, frame) ?: thumbPath
+        }
         renderScale = scale
         rendering = false
         elements = null
+    }
+
+    // Where he is now, kept for the recent list and for reopening the file later.
+    LaunchedEffect(state.page, zoom, scrollMode, thumbPath) {
+        if (!scrollMode) state.rememberPosition(state.page, 0, zoom, false, thumbPath)
     }
 
     // A new page starts fitted, never zoomed into the middle of the previous page.
@@ -252,8 +263,10 @@ fun StudioScreen(state: AppState, onTool: (String) -> Unit) {
                     zoom = zoom,
                     panX = panX,
                     fitPage = fitPage,
+                    initialOffset = state.pendingOffset,
                     onZoom = { zoom = it },
                     onPan = { panX = it },
+                    onPosition = { page, offset -> state.rememberPosition(page, offset, zoom, true, thumbPath) },
                 )
             } else {
             BoxWithConstraints(

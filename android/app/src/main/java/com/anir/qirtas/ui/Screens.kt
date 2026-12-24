@@ -1,5 +1,11 @@
 package com.anir.qirtas.ui
 
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.material3.IconButton
+import android.graphics.BitmapFactory
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
@@ -39,6 +46,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.FormatListNumbered
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Highlight
@@ -120,9 +128,26 @@ fun iconFor(tool: String): ImageVector = when (tool) {
     else -> Icons.Rounded.Description
 }
 
+/** Short, language-neutral stamp for the last time a document was read. */
+private fun readTime(ts: Long): String {
+    if (ts <= 0L) return ""
+    val then = java.util.Calendar.getInstance().apply { timeInMillis = ts }
+    val now = java.util.Calendar.getInstance()
+    val sameDay = then.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) &&
+        then.get(java.util.Calendar.DAY_OF_YEAR) == now.get(java.util.Calendar.DAY_OF_YEAR)
+    val pattern = if (sameDay) "HH:mm" else "d MMM"
+    return java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(java.util.Date(ts))
+}
+
 @Composable
 fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
     val palette = LocalPalette.current
+    var pendingRelink by remember { mutableStateOf<String?>(null) }
+    val relinkPicker = rememberFilePicker(state) { file ->
+        val old = pendingRelink
+        pendingRelink = null
+        if (old != null) state.relink(old, file.absolutePath)
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(palette.bg),
         contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.md),
@@ -219,7 +244,7 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
         }
 
         item { SectionLabel(state.t("recent_files")) }
-        if (state.recent.isEmpty()) {
+        if (state.recents.isEmpty()) {
             item {
                 GroupCard {
                     Text(
@@ -231,8 +256,8 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
                 }
             }
         } else {
-            items(state.recent) { path ->
-                val file = File(path)
+            itemsIndexed(state.recents) { index, entry ->
+                val file = File(entry.path)
                 val exists = file.exists()
                 Row(
                     modifier = Modifier
@@ -240,39 +265,81 @@ fun HomeScreen(state: AppState, onOpen: () -> Unit, onTool: (String) -> Unit) {
                         .padding(bottom = Space.xs)
                         .clip(RoundedCornerShape(12.dp))
                         .background(palette.card)
-                        .clickable(enabled = exists) { state.openPath(path) }
-                        .padding(horizontal = Space.md, vertical = Space.md),
+                        .clickable(enabled = exists) { state.openPath(entry.path) }
+                        .padding(horizontal = Space.sm, vertical = Space.sm)
+                        .testTag("recent_$index"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        Icons.Rounded.PictureAsPdf,
-                        contentDescription = null,
-                        tint = if (exists) palette.accent else palette.muted,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .height(58.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(palette.cardHigh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val thumb = entry.thumb?.let { BitmapFactory.decodeFile(it) }
+                        if (thumb != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = thumb.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Icon(
+                                Icons.Rounded.PictureAsPdf,
+                                contentDescription = null,
+                                tint = palette.muted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(Space.md))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = Files.displayName(file),
+                            text = entry.name,
                             color = if (exists) palette.text else palette.muted,
                             style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (exists) {
+                        Text(
+                            text = if (exists) {
+                                "${state.t("page")} ${entry.page} · ${readTime(entry.updatedAt)}"
+                            } else {
+                                state.t("recent_missing")
+                            },
+                            color = if (exists) palette.muted else palette.accent,
+                            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                        )
+                        if (exists && index == 0) {
                             Text(
-                                text = "${file.length() / 1024} KB",
-                                color = palette.muted,
+                                text = state.t("recent_most"),
+                                color = palette.accent,
                                 style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.testTag("recentMost"),
                             )
                         }
                     }
-                    Icon(
-                        Icons.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = palette.muted,
-                        modifier = Modifier.size(15.dp),
-                    )
+                    if (!exists) {
+                        IconButton(
+                            onClick = {
+                                pendingRelink = entry.path
+                                relinkPicker()
+                            },
+                            modifier = Modifier.testTag("recentLocate_$index"),
+                        ) {
+                            Icon(Icons.Rounded.FolderOpen, contentDescription = state.t("recent_locate"), tint = palette.accent, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    IconButton(
+                        onClick = { state.forget(entry.path) },
+                        modifier = Modifier.testTag("recentRemove_$index"),
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = state.t("recent_remove"), tint = palette.muted, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }

@@ -61,7 +61,10 @@ stops working.
 | Open file | system picker opens, the chosen PDF loads in the studio | UiSmokeTest + on-device walkthrough |
 | Browse all 34 PDF tools | tool directory opens with its search field | UiSmokeTest `homeShowsAndAllToolsOpens` |
 | Six suggested tool tiles | each opens its own dialog, close returns home | UiSmokeTest `suggestedToolOpensItsDialog` |
-| Recent document row | reopens that document at page 1 | on-device walkthrough |
+| Recent document row | thumbnail, name, page and time; opens at the saved page, offset and zoom | RecentTest `theExactPlaceSurvivesAnAppRestart` |
+| Recent row remove button | drops the entry from the list and from storage | RecentTest `anEntryCanBeRemoved` |
+| Recent row of a missing file | stays in the list marked missing, offers to point at the file again | RecentTest `aMovedFileStaysInTheListAndCanBePointedAtAgain` |
+| Recent row, most recent | carries the most-recent mark | on-device walkthrough |
 | Settings icon | settings screen opens | UiSmokeTest `settingsOpenAndLanguageListShows` |
 | Tool that needs a document, none open | explains it and offers the picker, no dead end | UiSmokeTest `openingAToolWithNoDocumentExplainsItself` |
 
@@ -85,7 +88,14 @@ stops working.
 | Page counter | opens the jump dialog | PagingTest `arrowsMoveThroughAHundredPagesAndTheCounterAgrees` (taps the counter, then the jump dialog) |
 | Jump dialog field + Apply | jumps to the typed page, clamps out-of-range input to the last page | PagingTest `jumpToPageWorksAndBoundsAreRespected` |
 | Swipe left / right in view mode | next / previous page | PagingTest `swipingChangesThePage` |
-| Zoom out / fit / in | 0.75× … 4×, fit resets to 1× | on-device walkthrough |
+| Zoom out / in | steps the level down / up, shows the current percentage | ZoomTest `zoomButtonsChangeTheLevelAndShowIt` |
+| Zoom level label | shows the live level, opens the fit width / fit page menu | ZoomTest `zoomButtonsChangeTheLevelAndShowIt` |
+| Pinch on the page | zooms between 100% and 800% around the fingers | ZoomTest `pinchZoomsThePage` |
+| Double tap on the page | zooms to 250%, a second double tap returns to fit width | ZoomTest `doubleTapZoomsInAndBackToFit` |
+| Drag while zoomed | pans the page both ways, clamped to the page edges; never turns the page | ZoomTest `doubleTapZoomsInAndBackToFit` (pan path), on-device walkthrough |
+| Layout toggle (top bar) | switches between one page at a time and continuous scrolling, remembered, keeps the page | ZoomTest `theLayoutToggleSwitchesBetweenOnePageAndContinuousAndKeepsThePlace` |
+| Continuous list | scrolls vertically through every page, counter follows the page in view | ZoomTest `scrollingTheListMovesThePageCounter` |
+| Go to page (top bar) | opens the jump dialog on every document screen | ZoomTest `theLayoutToggleSwitchesBetweenOnePageAndContinuousAndKeepsThePlace` |
 | Organize button | opens the page organiser for this document | on-device walkthrough |
 | Mode chips (view / text / region / draw / note) | change pointer behaviour | on-device walkthrough |
 | Tap in text mode | in-place text editor for the tapped line | on-device walkthrough |
@@ -96,7 +106,10 @@ stops working.
 ### Page organiser
 
 | Control | Expected result | How checked |
-| Page grid | every page shows its number; taps toggle selection | OrganizeTest + on-device walkthrough |
+| Page grid | every page shows its number and its real position in the counter | OrganizeTest + on-device walkthrough |
+| Tap a page | opens that page in the viewer | ZoomTest `tappingAPageInTheOrganiserOpensThatPageInTheViewer` |
+| Long press or corner check box | selects that page for an action | on-device walkthrough |
+| Counter in the top bar | shows the current page over the page count, plus the selection size | on-device walkthrough |
 | Rotate left / right | only the selected pages rotate, document reopens | OrganizeTest `rotatingSelectedPagesChangesOnlyThosePages` |
 | Delete (with confirm) | removes exactly the selected pages, refuses to empty the document | OrganizeTest `deletingPagesRemovesExactlyThemAndKeepsTheRestInOrder` |
 | Duplicate | adds one copy of each selected page in place | OrganizeTest `duplicatingAPageAddsOneAndKeepsTheOrder` |
